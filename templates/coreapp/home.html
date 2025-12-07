@@ -1,0 +1,297 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="bg-gradient-to-r from-purple-600 via-purple-500 to-pink-500 text-white rounded-2xl p-8 md:p-12 mb-12">
+    <div class="max-w-4xl mx-auto text-center">
+        <h1 class="text-4xl md:text-5xl font-bold mb-6">Find Your Perfect Companion in Kenya</h1>
+        <p class="text-xl mb-8 opacity-90">Connect with verified performers across all counties. Safe, discreet, and premium experiences.</p>
+        
+        <div class="flex flex-col md:flex-row gap-4 justify-center">
+            <a href="{% url 'performer_list' %}" class="bg-white text-purple-600 px-8 py-3 rounded-lg font-bold text-lg hover:bg-gray-100 transition">
+                <i class="fas fa-search mr-2"></i>Find Performers
+            </a>
+            <a href="{% url 'live_now' %}" class="bg-black bg-opacity-30 text-white px-8 py-3 rounded-lg font-bold text-lg hover:bg-opacity-40 transition">
+                <i class="fas fa-broadcast-tower mr-2"></i>Watch Live
+            </a>
+            {% if not user.is_authenticated %}
+            <a href="{% url 'account_signup' %}" class="bg-transparent border-2 border-white text-white px-8 py-3 rounded-lg font-bold text-lg hover:bg-white hover:text-purple-600 transition">
+                <i class="fas fa-user-plus mr-2"></i>Join Free
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Live Now Section -->
+<section class="mb-12">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-3xl font-bold">
+            <i class="fas fa-broadcast-tower text-red-500 mr-2"></i>
+            Live Now
+            {% if live_performers > 0 %}
+            <span class="text-base font-normal bg-red-100 text-red-600 px-2 py-1 rounded-full ml-2">
+                {{ live_performers }} online
+            </span>
+            {% endif %}
+        </h2>
+        <a href="{% url 'live_now' %}" class="text-purple-600 hover:text-purple-700 font-medium">
+            View all <i class="fas fa-arrow-right ml-1"></i>
+        </a>
+    </div>
+    
+    {% if live_streams %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {% for stream in live_streams %}
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden card-hover">
+            <div class="relative">
+                {% if stream.thumbnail %}
+                <img src="{{ stream.thumbnail.url }}" alt="{{ stream.title }}" class="w-full h-48 object-cover">
+                {% else %}
+                <div class="w-full h-48 bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center">
+                    <i class="fas fa-video text-white text-4xl"></i>
+                </div>
+                {% endif %}
+                <div class="absolute top-3 right-3">
+                    <span class="live-pulse bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold flex items-center">
+                        <i class="fas fa-circle mr-1 text-xs"></i> LIVE
+                    </span>
+                </div>
+                <div class="absolute bottom-3 left-3">
+                    <span class="bg-black bg-opacity-50 text-white px-2 py-1 rounded text-sm">
+                        <i class="fas fa-eye mr-1"></i> {{ stream.viewer_count }}
+                    </span>
+                </div>
+            </div>
+            <div class="p-4">
+                <h3 class="font-bold text-lg truncate">{{ stream.title }}</h3>
+                <div class="flex items-center mt-2">
+                    <div class="w-10 h-10 rounded-full overflow-hidden mr-3">
+                        {% if stream.performer.profile_image %}
+                        <img src="{{ stream.performer.profile_image.url }}" alt="{{ stream.performer.user.username }}" class="w-full h-full object-cover">
+                        {% else %}
+                        <div class="w-full h-full bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center text-white">
+                            {{ stream.performer.user.username|first }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="font-medium">{{ stream.performer.user.get_full_name|default:stream.performer.user.username }}</p>
+                        <p class="text-sm text-gray-600">
+                            {% if stream.performer.county %}
+                            {{ stream.performer.county.name }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                <a href="{% url 'live_stream' stream.id %}" class="block mt-4 bg-gradient-to-r from-purple-600 to-pink-500 text-white text-center py-2 rounded-lg hover:shadow-lg transition">
+                    Join Stream
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl p-8 text-center">
+        <i class="fas fa-broadcast-tower text-5xl text-gray-300 mb-4"></i>
+        <h3 class="text-xl font-bold mb-2">No Live Streams Currently</h3>
+        <p class="text-gray-600 mb-4">Be the first to go live!</p>
+        {% if user.is_authenticated and user.performer_profile %}
+        <a href="{% url 'go_live' %}" class="inline-block bg-gradient-to-r from-purple-600 to-pink-500 text-white px-6 py-2 rounded-lg">
+            <i class="fas fa-video mr-2"></i> Go Live
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+
+<!-- Popular Counties -->
+<section class="mb-12">
+    <h2 class="text-3xl font-bold mb-6">
+        <i class="fas fa-map-marker-alt text-purple-600 mr-2"></i>
+        Popular Counties
+    </h2>
+    
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        {% for county in popular_counties %}
+        <a href="{% url 'county_detail' county.code %}" class="bg-white rounded-xl shadow p-6 text-center hover:shadow-lg transition card-hover">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center">
+                <i class="fas fa-map-pin text-2xl text-purple-600"></i>
+            </div>
+            <h3 class="font-bold text-lg">{{ county.name }}</h3>
+            <p class="text-gray-600 text-sm mt-1">{{ county.performer_count }} performers</p>
+        </a>
+        {% endfor %}
+    </div>
+    
+    <div class="text-center mt-6">
+        <a href="{% url 'county_list' %}" class="inline-flex items-center text-purple-600 hover:text-purple-700 font-medium">
+            <i class="fas fa-map mr-2"></i> View All Counties
+        </a>
+    </div>
+</section>
+
+<!-- Featured VIP Performers -->
+<section class="mb-12">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-3xl font-bold">
+            <i class="fas fa-crown text-yellow-500 mr-2"></i>
+            VIP Performers
+        </h2>
+        <a href="{% url 'performer_list' %}?is_vip=true" class="text-purple-600 hover:text-purple-700 font-medium">
+            View all VIPs <i class="fas fa-arrow-right ml-1"></i>
+        </a>
+    </div>
+    
+    {% if vip_performers %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {% for performer in vip_performers %}
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden card-hover">
+            <div class="relative">
+                {% if performer.profile_image %}
+                <img src="{{ performer.profile_image.url }}" alt="{{ performer.user.username }}" class="w-full h-56 object-cover">
+                {% else %}
+                <div class="w-full h-56 bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center">
+                    <i class="fas fa-user text-white text-5xl"></i>
+                </div>
+                {% endif %}
+                <div class="absolute top-3 right-3">
+                    <span class="vip-gradient text-black px-3 py-1 rounded-full text-sm font-bold flex items-center">
+                        <i class="fas fa-crown mr-1"></i> VIP
+                    </span>
+                </div>
+                {% if performer.is_verified %}
+                <div class="absolute top-3 left-3">
+                    <span class="verified-badge text-white px-2 py-1 rounded text-sm flex items-center">
+                        <i class="fas fa-check-circle mr-1"></i> Verified
+                    </span>
+                </div>
+                {% endif %}
+                {% if performer.is_live %}
+                <div class="absolute bottom-3 right-3">
+                    <span class="live-pulse bg-red-500 text-white px-2 py-1 rounded text-sm">
+                        LIVE
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+            <div class="p-4">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <h3 class="font-bold text-lg">{{ performer.user.get_full_name|default:performer.user.username }}</h3>
+                        <p class="text-gray-600">{{ performer.age }} • {{ performer.get_gender_display }}</p>
+                    </div>
+                    <div class="flex items-center">
+                        <i class="fas fa-star text-yellow-400 mr-1"></i>
+                        <span class="font-bold">4.8</span>
+                    </div>
+                </div>
+                <p class="text-gray-700 mb-3 text-sm truncate">
+                    {% if performer.bio %}{{ performer.bio|truncatechars:100 }}{% endif %}
+                </p>
+                <div class="flex items-center text-sm text-gray-600 mb-4">
+                    <i class="fas fa-map-marker-alt mr-2"></i>
+                    {% if performer.county %}
+                    {{ performer.county.name }}
+                    {% if performer.town %}, {{ performer.town.name }}{% endif %}
+                    {% else %}
+                    Kenya
+                    {% endif %}
+                </div>
+                <a href="{% url 'performer_detail' performer.user.username %}" class="block w-full bg-gradient-to-r from-purple-600 to-pink-500 text-white text-center py-2 rounded-lg hover:shadow-lg transition">
+                    View Profile
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+<!-- How It Works -->
+<section class="bg-white rounded-2xl shadow-lg p-8 mb-12">
+    <h2 class="text-3xl font-bold text-center mb-10">How It Works</h2>
+    
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="text-center">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center">
+                <i class="fas fa-user-plus text-3xl text-purple-600"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-3">1. Create Profile</h3>
+            <p class="text-gray-600">Sign up and create your profile. Get verified for trust and safety.</p>
+        </div>
+        
+        <div class="text-center">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center">
+                <i class="fas fa-search text-3xl text-purple-600"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-3">2. Browse & Connect</h3>
+            <p class="text-gray-600">Find performers by location, services, or watch live streams.</p>
+        </div>
+        
+        <div class="text-center">
+            <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center">
+                <i class="fas fa-calendar-check text-3xl text-purple-600"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-3">3. Book & Meet</h3>
+            <p class="text-gray-600">Book appointments securely and enjoy premium experiences.</p>
+        </div>
+    </div>
+</section>
+
+<!-- Safety Features -->
+<section class="mb-12">
+    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-8">
+        <h2 class="text-3xl font-bold text-center mb-8">Safety First</h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow">
+                <i class="fas fa-user-check text-2xl text-green-500 mb-4"></i>
+                <h3 class="font-bold text-lg mb-2">Verified Profiles</h3>
+                <p class="text-gray-600">All performers go through identity verification.</p>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow">
+                <i class="fas fa-shield-alt text-2xl text-blue-500 mb-4"></i>
+                <h3 class="font-bold text-lg mb-2">Secure Payments</h3>
+                <p class="text-gray-600">Encrypted transactions and secure payment processing.</p>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow">
+                <i class="fas fa-flag text-2xl text-orange-500 mb-4"></i>
+                <h3 class="font-bold text-lg mb-2">24/7 Support</h3>
+                <p class="text-gray-600">Round-the-clock customer support and reporting system.</p>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow">
+                <i class="fas fa-eye-slash text-2xl text-purple-500 mb-4"></i>
+                <h3 class="font-bold text-lg mb-2">Discreet Billing</h3>
+                <p class="text-gray-600">Private billing descriptors for your confidentiality.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Stats -->
+<section class="bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-2xl p-8 mb-12">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+        <div>
+            <div class="text-4xl font-bold mb-2">{{ total_performers }}+</div>
+            <p class="opacity-90">Verified Performers</p>
+        </div>
+        <div>
+            <div class="text-4xl font-bold mb-2">{{ total_counties }}</div>
+            <p class="opacity-90">Counties Covered</p>
+        </div>
+        <div>
+            <div class="text-4xl font-bold mb-2">{{ live_performers }}</div>
+            <p class="opacity-90">Live Now</p>
+        </div>
+        <div>
+            <div class="text-4xl font-bold mb-2">98%</div>
+            <p class="opacity-90">Satisfaction Rate</p>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

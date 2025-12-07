@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Complete Booking - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-2xl">
+    <div class="bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-blue-100 flex items-center justify-center">
+                <i class="fas fa-check-double text-blue-500 text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800">Mark as Completed</h1>
+            <p class="text-gray-600 mt-2">Booking #{{ booking.id }}</p>
+        </div>
+        
+        <div class="mb-8 p-6 bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl">
+            <h2 class="text-xl font-bold text-blue-800 mb-3">Booking Summary</h2>
+            
+            <div class="space-y-3">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Performer:</span>
+                    <span class="font-bold">{{ booking.performer.user.username }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Date:</span>
+                    <span class="font-bold">{{ booking.booking_date|date:"F j, Y" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Time:</span>
+                    <span class="font-bold">{{ booking.booking_date|time:"g:i A" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Duration:</span>
+                    <span class="font-bold">{{ booking.duration_hours }} hour{{ booking.duration_hours|pluralize }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Amount Paid:</span>
+                    <span class="font-bold text-blue-600">Ksh {{ booking.amount|intcomma }}</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mb-8 p-6 bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200 rounded-xl">
+            <h3 class="text-lg font-bold text-yellow-800 mb-3">Next Steps</h3>
+            <p class="text-yellow-700 mb-4">
+                After marking this booking as completed, you'll be able to:
+            </p>
+            <ul class="text-sm text-yellow-700 space-y-2">
+                <li class="flex items-start">
+                    <i class="fas fa-star mt-1 mr-2 text-yellow-500"></i>
+                    Leave a review for {{ booking.performer.user.username }}
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-history mt-1 mr-2 text-yellow-500"></i>
+                    This booking will be added to your history
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-user-check mt-1 mr-2 text-yellow-500"></i>
+                    Help improve our platform by providing feedback
+                </li>
+            </ul>
+        </div>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="mb-6">
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="confirm_completion" 
+                           id="id_confirm_completion"
+                           required
+                           class="mt-1 mr-3 w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                    <span class="text-sm text-gray-700">
+                        I confirm that this booking has been completed as scheduled and all services were provided.
+                    </span>
+                </label>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row gap-4">
+                <a href="{% url 'booking_detail' booking.id %}" 
+                   class="flex-1 px-6 py-3.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-400 transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    Go Back
+                </a>
+                <button type="submit" 
+                        id="complete-btn"
+                        class="flex-1 px-6 py-3.5 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-check-double"></i>
+                    Mark as Completed
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const completeBtn = document.getElementById('complete-btn');
+    const confirmCheckbox = document.getElementById('id_confirm_completion');
+    
+    document.querySelector('form').addEventListener('submit', function(e) {
+        if (!confirmCheckbox.checked) {
+            e.preventDefault();
+            alert('Please confirm that the booking has been completed');
+            confirmCheckbox.focus();
+            return;
+        }
+        
+        completeBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
+        completeBtn.disabled = true;
+    });
+});
+</script>
+{% endblock %}

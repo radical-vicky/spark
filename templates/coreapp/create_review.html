@@ -1,0 +1,691 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Write a Review - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <!-- Header with Back Navigation -->
+    <div class="mb-8">
+        <a href="{% url 'booking_detail' booking.id %}" 
+           class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 hover:from-purple-100 hover:to-pink-100 rounded-xl font-medium transition-all duration-300 hover:shadow-md border border-purple-200 mb-4">
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to Booking</span>
+        </a>
+        
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800">Write a Review</h1>
+            <p class="text-gray-600 mt-2">Share your experience with {{ booking.performer.user.username }}</p>
+        </div>
+        
+        <!-- Booking Summary -->
+        <div class="bg-gradient-to-r from-purple-50 to-pink-50 rounded-2xl p-6 mb-8 border border-purple-200">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div class="flex items-center gap-4">
+                    {% if booking.performer.profile_image %}
+                    <img src="{{ booking.performer.profile_image.url }}" 
+                         class="w-16 h-16 rounded-full object-cover border-4 border-white shadow-lg">
+                    {% else %}
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-2xl font-bold border-4 border-white shadow-lg">
+                        {{ booking.performer.user.first_name|first|default:booking.performer.user.username|first|upper }}
+                    </div>
+                    {% endif %}
+                    
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800">{{ booking.performer.user.get_full_name|default:booking.performer.user.username }}</h3>
+                        <div class="flex items-center text-gray-600 mt-1">
+                            <i class="fas fa-calendar-alt mr-2"></i>
+                            {{ booking.booking_date|date:"F j, Y" }}
+                            <span class="mx-2">•</span>
+                            <i class="fas fa-clock mr-2"></i>
+                            {{ booking.booking_date|time:"g:i A" }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-right">
+                    <div class="text-2xl font-bold text-purple-600">Ksh {{ booking.amount|intcomma }}</div>
+                    <div class="text-gray-600">{{ booking.duration_hours }} hour{{ booking.duration_hours|pluralize }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Success/Error Messages -->
+    {% if messages %}
+    <div class="mb-8 space-y-4">
+        {% for message in messages %}
+        <div class="rounded-xl border p-4 {% if message.tags == 'success' %}bg-gradient-to-r from-green-50 to-emerald-50 border-green-200
+            {% elif message.tags == 'error' %}bg-gradient-to-r from-red-50 to-rose-50 border-red-200
+            {% else %}bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-200{% endif %}">
+            <div class="flex items-start">
+                <div class="flex-shrink-0">
+                    <i class="fas fa-{% if message.tags == 'success' %}check-circle text-green-500{% elif message.tags == 'error' %}exclamation-triangle text-red-500{% else %}info-circle text-blue-500{% endif %} text-xl mr-3"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% else %}text-blue-800{% endif %}">
+                        {{ message }}
+                    </p>
+                </div>
+                <button type="button" class="ml-4 text-gray-400 hover:text-gray-600 dismiss-message">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <!-- Review Form -->
+    <form method="POST" class="bg-white rounded-2xl shadow-xl overflow-hidden">
+        {% csrf_token %}
+        
+        <!-- Rating Section -->
+        <div class="p-8 border-b border-gray-100">
+            <div class="flex items-center mb-6">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 flex items-center justify-center mr-4 shadow-lg">
+                    <i class="fas fa-star text-white text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Your Rating</h2>
+                    <p class="text-gray-600">How would you rate your experience?</p>
+                </div>
+            </div>
+            
+            <!-- Star Rating -->
+            <div class="mb-6">
+                <div class="flex items-center justify-center mb-4">
+                    <div class="star-rating text-5xl space-x-2">
+                        {% for i in "12345" %}
+                        <label class="star-label cursor-pointer transition-transform duration-300 hover:scale-125">
+                            <input type="radio" name="rating" value="{{ forloop.counter }}" class="sr-only star-radio">
+                            <i class="far fa-star text-gray-300 hover:text-yellow-400 star-icon"></i>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <div class="text-center">
+                    <div id="rating-text" class="text-xl font-bold text-gray-800 mb-2">Select a rating</div>
+                    <div id="rating-description" class="text-gray-600">
+                        Click on the stars to select your rating
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Rating Descriptions -->
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mt-6">
+                <div class="text-center p-3 border border-gray-200 rounded-xl hover:border-yellow-300 hover:bg-yellow-50 transition-colors">
+                    <div class="text-2xl mb-2">★</div>
+                    <div class="text-sm font-medium text-gray-700">Poor</div>
+                    <div class="text-xs text-gray-500">Very disappointing</div>
+                </div>
+                <div class="text-center p-3 border border-gray-200 rounded-xl hover:border-yellow-300 hover:bg-yellow-50 transition-colors">
+                    <div class="text-2xl mb-2">★★</div>
+                    <div class="text-sm font-medium text-gray-700">Fair</div>
+                    <div class="text-xs text-gray-500">Could be better</div>
+                </div>
+                <div class="text-center p-3 border border-gray-200 rounded-xl hover:border-yellow-300 hover:bg-yellow-50 transition-colors">
+                    <div class="text-2xl mb-2">★★★</div>
+                    <div class="text-sm font-medium text-gray-700">Good</div>
+                    <div class="text-xs text-gray-500">Satisfactory</div>
+                </div>
+                <div class="text-center p-3 border border-gray-200 rounded-xl hover:border-yellow-300 hover:bg-yellow-50 transition-colors">
+                    <div class="text-2xl mb-2">★★★★</div>
+                    <div class="text-sm font-medium text-gray-700">Very Good</div>
+                    <div class="text-xs text-gray-500">Great experience</div>
+                </div>
+                <div class="text-center p-3 border border-gray-200 rounded-xl hover:border-yellow-300 hover:bg-yellow-50 transition-colors">
+                    <div class="text-2xl mb-2">★★★★★</div>
+                    <div class="text-sm font-medium text-gray-700">Excellent</div>
+                    <div class="text-xs text-gray-500">Exceptional</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Review Content Section -->
+        <div class="p-8 border-b border-gray-100">
+            <div class="flex items-center mb-6">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center mr-4 shadow-lg">
+                    <i class="fas fa-edit text-white text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Your Review</h2>
+                    <p class="text-gray-600">Share details about your experience</p>
+                </div>
+            </div>
+            
+            <!-- Review Comment -->
+            <div class="mb-6">
+                <label for="id_comment" class="block text-sm font-semibold text-gray-700 mb-3">
+                    <i class="fas fa-comment-dots mr-2 text-blue-500"></i>
+                    Review Details *
+                </label>
+                <div class="relative">
+                    <div class="absolute left-4 top-4 text-blue-500">
+                        <i class="fas fa-pen"></i>
+                    </div>
+                    <textarea name="comment" 
+                              id="id_comment"
+                              rows="6"
+                              required
+                              class="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all duration-300 resize-none"
+                              placeholder="Tell others about your experience with {{ booking.performer.user.username }}... What did you like? What could be improved?">{{ form.comment.value|default:'' }}</textarea>
+                    <div class="absolute bottom-4 right-4 text-xs text-gray-400">
+                        <span id="comment-count">0</span>/500
+                    </div>
+                </div>
+                
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between mt-4 gap-4">
+                    <div class="text-sm text-gray-600">
+                        <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                        Helpful reviews are detailed, honest, and constructive
+                    </div>
+                    {% if form.comment.errors %}
+                    <div class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-red-600 text-sm flex items-center">
+                            <i class="fas fa-exclamation-circle mr-2"></i>
+                            {{ form.comment.errors.0 }}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Review Tips -->
+            <div class="p-5 bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl">
+                <div class="flex items-start">
+                    <i class="fas fa-lightbulb text-blue-500 mt-1 mr-4"></i>
+                    <div>
+                        <p class="font-medium text-blue-800 mb-2">Writing a Great Review</p>
+                        <ul class="text-sm text-blue-700 space-y-1">
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Be specific about what you enjoyed
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Mention punctuality, professionalism, and communication
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Provide constructive feedback if needed
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Would you recommend this performer to others?
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Privacy & Options Section -->
+        <div class="p-8 border-b border-gray-100">
+            <div class="flex items-center mb-6">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-green-500 to-emerald-500 flex items-center justify-center mr-4 shadow-lg">
+                    <i class="fas fa-user-shield text-white text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Privacy & Options</h2>
+                    <p class="text-gray-600">Choose how your review appears</p>
+                </div>
+            </div>
+            
+            <!-- Anonymous Option -->
+            <div class="mb-6">
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="is_anonymous" 
+                           id="id_is_anonymous"
+                           class="mt-1 mr-3 w-5 h-5 text-green-600 border-gray-300 rounded focus:ring-green-500">
+                    <div>
+                        <span class="font-medium text-gray-800">Post Anonymously</span>
+                        <p class="text-sm text-gray-600 mt-1">
+                            Your username will be hidden from other users. The performer will still see your name.
+                        </p>
+                    </div>
+                </label>
+            </div>
+            
+            <!-- Highlights Checkboxes -->
+            <div class="space-y-4">
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="highlight_punctual" 
+                           id="id_highlight_punctual"
+                           class="mt-1 mr-3 w-5 h-5 text-yellow-600 border-gray-300 rounded focus:ring-yellow-500">
+                    <div>
+                        <span class="font-medium text-gray-800">Punctual</span>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ booking.performer.user.username }} was on time for the booking
+                        </p>
+                    </div>
+                </label>
+                
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="highlight_professional" 
+                           id="id_highlight_professional"
+                           class="mt-1 mr-3 w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                    <div>
+                        <span class="font-medium text-gray-800">Professional</span>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ booking.performer.user.username }} was professional throughout
+                        </p>
+                    </div>
+                </label>
+                
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="highlight_communicative" 
+                           id="id_highlight_communicative"
+                           class="mt-1 mr-3 w-5 h-5 text-purple-600 border-gray-300 rounded focus:ring-purple-500">
+                    <div>
+                        <span class="font-medium text-gray-800">Good Communication</span>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ booking.performer.user.username }} communicated well
+                        </p>
+                    </div>
+                </label>
+                
+                <label class="flex items-start">
+                    <input type="checkbox" 
+                           name="would_recommend" 
+                           id="id_would_recommend"
+                           class="mt-1 mr-3 w-5 h-5 text-green-600 border-gray-300 rounded focus:ring-green-500" checked>
+                    <div>
+                        <span class="font-medium text-gray-800">Would Recommend</span>
+                        <p class="text-sm text-gray-600 mt-1">
+                            I would recommend {{ booking.performer.user.username }} to others
+                        </p>
+                    </div>
+                </label>
+            </div>
+        </div>
+        
+        <!-- Review Guidelines -->
+        <div class="p-8 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-100">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">Review Guidelines</h3>
+            <div class="space-y-3">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                        <i class="fas fa-check text-green-600 text-xs"></i>
+                    </div>
+                    <p class="text-sm text-gray-700">
+                        Be honest and objective about your experience
+                    </p>
+                </div>
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                        <i class="fas fa-check text-green-600 text-xs"></i>
+                    </div>
+                    <p class="text-sm text-gray-700">
+                        Focus on the service and experience, not personal characteristics
+                    </p>
+                </div>
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                        <i class="fas fa-check text-green-600 text-xs"></i>
+                    </div>
+                    <p class="text-sm text-gray-700">
+                        Avoid inappropriate language or personal attacks
+                    </p>
+                </div>
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                        <i class="fas fa-check text-green-600 text-xs"></i>
+                    </div>
+                    <p class="text-sm text-gray-700">
+                        Reviews help build trust in our community
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Form Actions -->
+        <div class="p-8 bg-gradient-to-r from-gray-50 to-white">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center text-sm text-gray-600">
+                    <i class="fas fa-shield-alt text-green-500 mr-3 text-xl"></i>
+                    <div>
+                        <p class="font-medium">Your review helps others</p>
+                        <p class="text-xs">Honest reviews build trust in our community</p>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
+                    <a href="{% url 'booking_detail' booking.id %}" 
+                       class="px-8 py-3.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-400 transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                        <i class="fas fa-times"></i>
+                        Cancel
+                    </a>
+                    <button type="submit" 
+                            id="submit-btn"
+                            class="px-8 py-3.5 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-paper-plane"></i>
+                        Submit Review
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-6 text-center">
+                <p class="text-sm text-gray-600">
+                    <i class="fas fa-info-circle mr-2"></i>
+                    Once submitted, your review cannot be edited. You can delete it later if needed.
+                </p>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Star Rating System
+    const starLabels = document.querySelectorAll('.star-label');
+    const starRadios = document.querySelectorAll('.star-radio');
+    const starIcons = document.querySelectorAll('.star-icon');
+    const ratingText = document.getElementById('rating-text');
+    const ratingDescription = document.getElementById('rating-description');
+    
+    const ratingDescriptions = {
+        1: 'Poor - Very disappointing experience',
+        2: 'Fair - Could have been better',
+        3: 'Good - Satisfactory experience',
+        4: 'Very Good - Great experience',
+        5: 'Excellent - Exceptional experience'
+    };
+    
+    function updateRatingDisplay(selectedRating) {
+        // Update star icons
+        starIcons.forEach((icon, index) => {
+            if (index < selectedRating) {
+                icon.classList.remove('far', 'text-gray-300');
+                icon.classList.add('fas', 'text-yellow-500');
+            } else {
+                icon.classList.remove('fas', 'text-yellow-500');
+                icon.classList.add('far', 'text-gray-300');
+            }
+        });
+        
+        // Update rating text
+        ratingText.textContent = `${selectedRating} Star${selectedRating !== 1 ? 's' : ''}`;
+        ratingDescription.textContent = ratingDescriptions[selectedRating];
+        
+        // Highlight selected star label
+        starLabels.forEach(label => {
+            label.classList.remove('scale-125', 'text-yellow-500');
+        });
+        
+        if (selectedRating > 0) {
+            starLabels[selectedRating - 1].classList.add('scale-125');
+        }
+    }
+    
+    // Initialize with no rating selected
+    updateRatingDisplay(0);
+    
+    // Add click handlers for stars
+    starLabels.forEach((label, index) => {
+        label.addEventListener('click', () => {
+            const rating = index + 1;
+            starRadios[index].checked = true;
+            updateRatingDisplay(rating);
+        });
+        
+        // Add hover effects
+        label.addEventListener('mouseenter', () => {
+            const rating = index + 1;
+            updateRatingDisplay(rating);
+        });
+    });
+    
+    // Reset to selected rating on mouse leave
+    document.querySelector('.star-rating').addEventListener('mouseleave', () => {
+        const selectedRating = document.querySelector('.star-radio:checked');
+        if (selectedRating) {
+            updateRatingDisplay(parseInt(selectedRating.value));
+        } else {
+            updateRatingDisplay(0);
+        }
+    });
+    
+    // Character counter for comment
+    const commentTextarea = document.getElementById('id_comment');
+    const commentCount = document.getElementById('comment-count');
+    
+    function updateCommentCount() {
+        const length = commentTextarea.value.length;
+        commentCount.textContent = length;
+        
+        if (length > 500) {
+            commentCount.classList.add('text-red-500');
+            commentTextarea.classList.add('border-red-300');
+        } else if (length >= 450) {
+            commentCount.classList.add('text-yellow-500');
+            commentCount.classList.remove('text-red-500');
+            commentTextarea.classList.remove('border-red-300');
+        } else {
+            commentCount.classList.remove('text-red-500', 'text-yellow-500');
+            commentTextarea.classList.remove('border-red-300');
+        }
+    }
+    
+    commentTextarea.addEventListener('input', updateCommentCount);
+    updateCommentCount();
+    
+    // Form validation
+    const form = document.querySelector('form');
+    const submitBtn = document.getElementById('submit-btn');
+    
+    form.addEventListener('submit', function(e) {
+        // Validate rating is selected
+        const ratingInput = document.querySelector('input[name="rating"]:checked');
+        if (!ratingInput) {
+            e.preventDefault();
+            showNotification('Please select a star rating', 'error');
+            
+            // Scroll to rating section
+            document.querySelector('.star-rating').scrollIntoView({ 
+                behavior: 'smooth', 
+                block: 'center' 
+            });
+            return;
+        }
+        
+        // Validate comment
+        const comment = commentTextarea.value.trim();
+        if (!comment) {
+            e.preventDefault();
+            commentTextarea.classList.add('border-red-500', 'ring-2', 'ring-red-100');
+            showNotification('Please write a review comment', 'error');
+            
+            commentTextarea.scrollIntoView({ 
+                behavior: 'smooth', 
+                block: 'center' 
+            });
+            commentTextarea.focus();
+            return;
+        }
+        
+        if (comment.length > 500) {
+            e.preventDefault();
+            commentTextarea.classList.add('border-red-500', 'ring-2', 'ring-red-100');
+            showNotification('Review comment cannot exceed 500 characters', 'error');
+            
+            commentTextarea.scrollIntoView({ 
+                behavior: 'smooth', 
+                block: 'center' 
+            });
+            commentTextarea.focus();
+            return;
+        }
+        
+        // Change button to loading state
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Submitting...';
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-75');
+    });
+    
+    // Notification function
+    function showNotification(message, type = 'info') {
+        const existingNotification = document.querySelector('.custom-notification');
+        if (existingNotification) existingNotification.remove();
+        
+        const notification = document.createElement('div');
+        notification.className = `custom-notification fixed top-6 right-6 z-50 px-6 py-4 rounded-xl shadow-2xl transform transition-all duration-300 translate-x-full opacity-0 backdrop-blur-sm ${
+            type === 'error' ? 'bg-gradient-to-r from-red-500/90 to-rose-500/90 text-white' :
+            type === 'success' ? 'bg-gradient-to-r from-green-500/90 to-emerald-500/90 text-white' :
+            'bg-gradient-to-r from-blue-500/90 to-cyan-500/90 text-white'
+        }`;
+        
+        notification.innerHTML = `
+            <div class="flex items-center">
+                <i class="fas fa-${type === 'error' ? 'exclamation-triangle' : type === 'success' ? 'check-circle' : 'info-circle'} mr-3 text-xl"></i>
+                <span class="font-medium">${message}</span>
+            </div>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.classList.remove('translate-x-full', 'opacity-0');
+            notification.classList.add('translate-x-0', 'opacity-100');
+        }, 10);
+        
+        setTimeout(() => {
+            notification.classList.remove('translate-x-0', 'opacity-100');
+            notification.classList.add('translate-x-full', 'opacity-0');
+            setTimeout(() => {
+                notification.remove();
+            }, 300);
+        }, 5000);
+    }
+    
+    // Dismiss messages
+    document.querySelectorAll('.dismiss-message').forEach(button => {
+        button.addEventListener('click', function() {
+            this.closest('div').remove();
+        });
+    });
+    
+    // Add animation to form sections
+    const formSections = document.querySelectorAll('.p-8.border-b');
+    formSections.forEach((section, index) => {
+        section.style.opacity = '0';
+        section.style.transform = 'translateY(20px)';
+        
+        setTimeout(() => {
+            section.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+            section.style.opacity = '1';
+            section.style.transform = 'translateY(0)';
+        }, index * 100);
+    });
+});
+</script>
+
+<style>
+/* Custom styles */
+.star-label {
+    transition: all 0.2s ease;
+}
+
+.star-label:hover .star-icon {
+    color: #fbbf24 !important;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(45deg, #8b5cf6, #ec4899);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(45deg, #7c3aed, #db2777);
+}
+
+/* Form field focus effects */
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    transform: translateY(-1px);
+}
+
+/* Checkbox styling */
+input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.375rem;
+    border: 2px solid #d1d5db;
+    transition: all 0.2s;
+}
+
+input[type="checkbox"]:checked {
+    background-color: currentColor;
+    border-color: currentColor;
+}
+
+/* Animation for notifications */
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.custom-notification {
+    animation: slideIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+/* Star animation */
+@keyframes starPulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+.star-selected {
+    animation: starPulse 0.5s ease;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    
+    .star-rating {
+        font-size: 3rem;
+    }
+}
+
+/* Print styles */
+@media print {
+    .no-print {
+        display: none !important;
+    }
+}
+</style>
+{% endblock %}

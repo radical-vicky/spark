@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Review - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-2xl">
+    <div class="bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
+                <i class="fas fa-exclamation-triangle text-red-500 text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800">Delete Review</h1>
+            <p class="text-gray-600 mt-2">Are you sure you want to delete your review?</p>
+        </div>
+        
+        <div class="mb-8 p-6 bg-gradient-to-r from-red-50 to-rose-50 border border-red-200 rounded-xl">
+            <div class="flex items-start mb-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-lg font-bold mr-4">
+                    {{ review.performer.user.username|first|upper }}
+                </div>
+                <div>
+                    <h3 class="font-bold text-gray-800">{{ review.performer.user.username }}</h3>
+                    <div class="text-yellow-500 mt-1">
+                        {% for i in "12345" %}
+                            {% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-gray-700 border-t border-red-200 pt-4">
+                {{ review.comment|truncatechars:200 }}
+                {% if review.comment|length > 200 %}...{% endif %}
+            </div>
+            
+            <div class="mt-4 text-sm text-red-600">
+                <i class="fas fa-info-circle mr-2"></i>
+                This action cannot be undone. Your review will be permanently deleted.
+            </div>
+        </div>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="flex flex-col sm:flex-row gap-4">
+                <a href="{% url 'my_reviews' %}" 
+                   class="flex-1 px-6 py-3.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-400 transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    Go Back
+                </a>
+                <button type="submit" 
+                        class="flex-1 px-6 py-3.5 bg-gradient-to-r from-red-500 to-rose-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-trash"></i>
+                    Delete Review
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

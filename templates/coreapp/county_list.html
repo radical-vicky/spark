@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+
+{% block title %}Counties - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Page Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">Counties in Kenya</h1>
+        <p class="text-gray-600">Browse performers by county</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex items-center">
+                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+                    <i class="fas fa-map-marker-alt text-purple-600 text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-2xl font-bold text-gray-800">{{ counties|length }}</p>
+                    <p class="text-gray-600">Total Counties</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex items-center">
+                <div class="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center mr-4">
+                    <i class="fas fa-users text-pink-600 text-xl"></i>
+                </div>
+                <div>
+                    {% with total_performers=counties|dictsort:"performer_count"|last %}
+                    <p class="text-2xl font-bold text-gray-800">{{ total_performers.performer_count }}</p>
+                    {% endwith %}
+                    <p class="text-gray-600">Performers in Busiest County</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex items-center">
+                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                    <i class="fas fa-chart-line text-green-600 text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-2xl font-bold text-gray-800">
+                        {% with popular_count=counties|slice:":5"|join:"" %}
+                        {% for county in popular_count %}
+                        {% if forloop.first %}
+                        {{ county.performer_count }}
+                        {% endif %}
+                        {% endfor %}
+                        {% endwith %}
+                    </p>
+                    <p class="text-gray-600">Average per County</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Counties Grid -->
+    <div class="bg-white rounded-xl shadow-md overflow-hidden">
+        <div class="p-6 border-b">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-bold text-gray-800">All Counties</h2>
+                <div class="flex items-center space-x-2">
+                    <span class="text-gray-600">Sort by:</span>
+                    <select class="border border-gray-300 rounded-lg px-3 py-1">
+                        <option>Most Performers</option>
+                        <option>Alphabetical</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <div class="divide-y">
+            {% for county in counties %}
+            <div class="p-6 hover:bg-gray-50 transition">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center">
+                        <div class="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg flex items-center justify-center mr-4">
+                            <span class="text-white font-bold text-lg">{{ county.code }}</span>
+                        </div>
+                        <div>
+                            <a href="{% url 'county_detail' county.code %}" class="text-xl font-bold text-gray-800 hover:text-purple-600">
+                                {{ county.name }}
+                            </a>
+                            <div class="flex items-center mt-1">
+                                <span class="text-gray-600 mr-4">
+                                    <i class="fas fa-users mr-1"></i>
+                                    {{ county.performer_count }} performers
+                                </span>
+                                {% if county.is_popular %}
+                                <span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
+                                    <i class="fas fa-star mr-1"></i>Popular
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <a href="{% url 'county_performers' county.code %}" 
+                           class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg">
+                            View Performers
+                        </a>
+                        <a href="{% url 'county_live_streams' county.code %}" 
+                           class="border border-purple-600 text-purple-600 hover:bg-purple-50 px-4 py-2 rounded-lg">
+                            Live Streams
+                        </a>
+                    </div>
+                </div>
+                
+                <!-- Towns in this county -->
+                <div class="mt-4 ml-20">
+                    <h4 class="text-sm font-medium text-gray-500 mb-2">Major Towns:</h4>
+                    <div class="flex flex-wrap gap-2">
+                        {% for town in county.towns.all|slice:":5" %}
+                        <a href="{% url 'town_detail' town.id %}" 
+                           class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-full text-sm">
+                            {{ town.name }}
+                        </a>
+                        {% endfor %}
+                        {% if county.towns.count > 5 %}
+                        <span class="text-gray-400 text-sm">+{{ county.towns.count|add:"-5" }} more</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="p-8 text-center">
+                <i class="fas fa-map text-gray-300 text-5xl mb-4"></i>
+                <h3 class="text-xl font-medium text-gray-600 mb-2">No counties available</h3>
+                <p class="text-gray-500">Check back later for updates</p>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="p-6 border-t">
+            <div class="flex justify-center">
+                <nav class="flex items-center space-x-2">
+                    {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}" 
+                       class="px-3 py-2 border rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <span class="px-3 py-2 bg-purple-600 text-white rounded-lg">{{ num }}</span>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a href="?page={{ num }}" class="px-3 py-2 border rounded-lg hover:bg-gray-50">{{ num }}</a>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" 
+                       class="px-3 py-2 border rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Popular Counties -->
+    <div class="mt-12">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">Popular Counties</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {% for county in counties|dictsortreversed:"performer_count"|slice:":8" %}
+            <div class="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition card-hover">
+                <div class="p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg flex items-center justify-center mr-3">
+                            <span class="text-white font-bold">{{ county.code|slice:":2" }}</span>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-800">{{ county.name }}</h3>
+                            <p class="text-sm text-gray-600">{{ county.performer_count }} performers</p>
+                        </div>
+                    </div>
+                    <a href="{% url 'county_detail' county.code %}" 
+                       class="block w-full bg-gray-100 hover:bg-gray-200 text-gray-800 text-center py-2 rounded-lg font-medium">
+                        Explore
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

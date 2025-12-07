@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Reviews - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">My Reviews</h1>
+        <p class="text-gray-600 mt-2">Reviews you've given and received</p>
+    </div>
+    
+    <!-- Tabs -->
+    <div class="mb-8">
+        <div class="flex border-b border-gray-200">
+            <button class="tab-btn px-6 py-3 border-b-2 border-purple-600 text-purple-600 font-medium"
+                    data-tab="given">
+                Reviews Given ({{ reviews_given|length }})
+            </button>
+            <button class="tab-btn px-6 py-3 text-gray-600 hover:text-gray-900 font-medium"
+                    data-tab="received">
+                Reviews Received ({{ reviews_received|length }})
+            </button>
+        </div>
+    </div>
+    
+    <!-- Reviews Given Tab -->
+    <div id="given" class="tab-content">
+        {% if reviews_given %}
+        <div class="space-y-6">
+            {% for review in reviews_given %}
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <div class="flex items-start justify-between mb-4">
+                    <div class="flex items-center">
+                        {% if review.performer.profile_image %}
+                        <img src="{{ review.performer.profile_image.url }}" 
+                             class="w-12 h-12 rounded-full object-cover mr-4">
+                        {% else %}
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white font-bold mr-4">
+                            {{ review.performer.user.username|first|upper }}
+                        </div>
+                        {% endif %}
+                        <div>
+                            <h3 class="font-bold text-gray-800">{{ review.performer.user.username }}</h3>
+                            <div class="text-gray-600 text-sm">
+                                {{ review.created_at|date:"M d, Y" }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-2xl text-yellow-500">
+                        {% for i in "12345" %}
+                            {% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <div class="text-gray-700 mb-4">
+                    {{ review.comment|linebreaks }}
+                </div>
+                
+                <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                    <div class="text-sm text-gray-500">
+                        {% if review.is_anonymous %}
+                        <i class="fas fa-user-secret mr-1"></i> Posted anonymously
+                        {% else %}
+                        <i class="fas fa-user mr-1"></i> Posted as {{ review.reviewer.username }}
+                        {% endif %}
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="{% url 'edit_review' review.id %}" 
+                           class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors">
+                            <i class="fas fa-edit mr-1"></i> Edit
+                        </a>
+                        <a href="{% url 'delete_review' review.id %}" 
+                           class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-sm font-medium transition-colors">
+                            <i class="fas fa-trash mr-1"></i> Delete
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-star text-3xl text-gray-400"></i>
+            </div>
+            <p class="text-gray-500">You haven't written any reviews yet</p>
+            <p class="text-sm text-gray-400 mt-2">Reviews you write will appear here</p>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Reviews Received Tab -->
+    <div id="received" class="tab-content hidden">
+        {% if reviews_received %}
+        <div class="space-y-6">
+            {% for review in reviews_received %}
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <div class="flex items-start justify-between mb-4">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 flex items-center justify-center text-white font-bold mr-4">
+                            {{ review.reviewer.username|first|upper }}
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-800">
+                                {% if review.is_anonymous %}Anonymous{% else %}{{ review.reviewer.username }}{% endif %}
+                            </h3>
+                            <div class="text-gray-600 text-sm">
+                                {{ review.created_at|date:"M d, Y" }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-2xl text-yellow-500">
+                        {% for i in "12345" %}
+                            {% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <div class="text-gray-700">
+                    {{ review.comment|linebreaks }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-star text-3xl text-gray-400"></i>
+            </div>
+            <p class="text-gray-500">No reviews received yet</p>
+            <p class="text-sm text-gray-400 mt-2">Reviews from clients will appear here</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Tab functionality
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const tabId = this.dataset.tab;
+            
+            // Update active tab button
+            tabBtns.forEach(b => {
+                b.classList.remove('border-b-2', 'border-purple-600', 'text-purple-600');
+                b.classList.add('text-gray-600');
+            });
+            this.classList.add('border-b-2', 'border-purple-600', 'text-purple-600');
+            this.classList.remove('text-gray-600');
+            
+            // Show active tab content
+            tabContents.forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(tabId).classList.remove('hidden');
+        });
+    });
+});
+</script>
+{% endblock %}

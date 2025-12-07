@@ -1,0 +1,516 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Dashboard - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- Welcome Header -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">Dashboard</h1>
+                <p class="text-gray-600 mt-2">Welcome back, {{ performer.user.username }}!</p>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="flex items-center gap-6">
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-purple-600">Ksh {{ total_earnings|intcomma }}</div>
+                    <div class="text-sm text-gray-600">Earnings</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-blue-600">{{ total_bookings }}</div>
+                    <div class="text-sm text-gray-600">Total Bookings</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-green-600">{{ completed_bookings }}</div>
+                    <div class="text-sm text-gray-600">Completed</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Date Display -->
+        <div class="text-sm text-gray-500">
+            <i class="far fa-calendar-alt mr-2"></i>
+            {{ current_date|date:"l, F j, Y" }}
+        </div>
+    </div>
+    
+    <!-- Main Dashboard Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left Column - Stats & Quick Actions -->
+        <div class="lg:col-span-2">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Earnings Card -->
+                <div class="bg-gradient-to-r from-purple-50 to-pink-50 rounded-2xl p-6 border border-purple-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <div class="text-sm text-gray-600">Total Earnings</div>
+                            <div class="text-3xl font-bold text-gray-800">Ksh {{ total_earnings|intcomma }}</div>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center">
+                            <i class="fas fa-money-bill-wave text-white text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-arrow-up text-green-500 mr-1"></i>
+                        Updated in real-time
+                    </div>
+                </div>
+                
+                <!-- Bookings Card -->
+                <div class="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl p-6 border border-blue-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <div class="text-sm text-gray-600">Total Bookings</div>
+                            <div class="text-3xl font-bold text-gray-800">{{ total_bookings }}</div>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center">
+                            <i class="fas fa-calendar-check text-white text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-check-circle text-green-500 mr-1"></i>
+                        {{ completed_bookings }} completed
+                    </div>
+                </div>
+                
+                <!-- Rating Card -->
+                <div class="bg-gradient-to-r from-yellow-50 to-amber-50 rounded-2xl p-6 border border-yellow-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <div class="text-sm text-gray-600">Average Rating</div>
+                            <div class="text-3xl font-bold text-gray-800">
+                                {% if performer.rating %}
+                                {{ performer.rating|floatformat:1 }}
+                                {% else %}
+                                0.0
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 flex items-center justify-center">
+                            <i class="fas fa-star text-white text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-star text-yellow-500 mr-1"></i>
+                        Based on {{ reviews_count }} reviews
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Bookings -->
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-xl font-bold text-gray-800">Recent Bookings</h2>
+                    <a href="{% url 'my_bookings' %}" class="text-sm text-purple-600 hover:text-purple-800 font-medium">
+                        View All →
+                    </a>
+                </div>
+                
+                {% if recent_bookings %}
+                <div class="space-y-4">
+                    {% for booking in recent_bookings %}
+                    <div class="border border-gray-200 rounded-xl p-4 hover:border-purple-300 hover:shadow-sm transition-all">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="font-bold text-gray-800">
+                                    {% if booking.client == user %}
+                                    You booked {{ booking.performer.user.username }}
+                                    {% else %}
+                                    {{ booking.client.username }} booked you
+                                    {% endif %}
+                                </div>
+                                <div class="text-sm text-gray-600 mt-1">
+                                    <i class="far fa-clock mr-2"></i>{{ booking.booking_date|date:"M d, Y g:i A" }}
+                                </div>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold
+                                {% if booking.status == 'pending' %}bg-yellow-100 text-yellow-800
+                                {% elif booking.status == 'confirmed' %}bg-green-100 text-green-800
+                                {% elif booking.status == 'completed' %}bg-blue-100 text-blue-800
+                                {% else %}bg-red-100 text-red-800{% endif %}">
+                                {{ booking.status|title }}
+                            </span>
+                        </div>
+                        <div class="mt-3 flex items-center justify-between">
+                            <span class="text-sm font-medium text-gray-700">
+                                Ksh {{ booking.amount|intcomma }} • {{ booking.duration_hours }}h
+                            </span>
+                            <a href="{% url 'booking_detail' booking.id %}" 
+                               class="text-sm text-purple-600 hover:text-purple-800 font-medium">
+                                Details →
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                        <i class="fas fa-calendar text-2xl text-gray-400"></i>
+                    </div>
+                    <p class="text-gray-500">No recent bookings</p>
+                    <p class="text-sm text-gray-400 mt-2">Your bookings will appear here</p>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Upcoming Bookings -->
+            {% if upcoming_bookings %}
+            <div class="bg-gradient-to-r from-green-50 to-emerald-50 rounded-2xl border border-green-200 p-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-6">Upcoming Bookings</h2>
+                
+                <div class="space-y-4">
+                    {% for booking in upcoming_bookings %}
+                    <div class="bg-white rounded-xl p-4 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="font-bold text-gray-800">
+                                    {% if booking.client == user %}
+                                    {{ booking.performer.user.username }}
+                                    {% else %}
+                                    {{ booking.client.username }}
+                                    {% endif %}
+                                </div>
+                                <div class="text-sm text-gray-600 mt-1">
+                                    <i class="far fa-clock mr-2"></i>{{ booking.booking_date|date:"g:i A • M d, Y" }}
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-bold text-lg text-blue-600">Ksh {{ booking.amount|intcomma }}</div>
+                                <div class="text-sm text-gray-600">{{ booking.duration_hours }}h</div>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex items-center justify-between">
+                            <span class="text-sm text-gray-500">
+                                {{ booking.location|truncatechars:30 }}
+                            </span>
+                            <a href="{% url 'booking_detail' booking.id %}" 
+                               class="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                                View →
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Right Column - Profile & Quick Actions -->
+        <div class="space-y-8">
+            <!-- Profile Summary -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Profile Summary</h3>
+                
+                <div class="text-center mb-6">
+                    {% if performer.profile_image %}
+                    <img src="{{ performer.profile_image.url }}" 
+                         class="w-24 h-24 rounded-full object-cover border-4 border-white shadow-lg mx-auto mb-4">
+                    {% else %}
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-3xl font-bold border-4 border-white shadow-lg mx-auto mb-4">
+                        {{ performer.user.username|first|upper }}
+                    </div>
+                    {% endif %}
+                    
+                    <h4 class="font-bold text-gray-800 text-xl">{{ performer.user.get_full_name|default:performer.user.username }}</h4>
+                    <div class="text-gray-600 mt-1">
+                        {{ performer.get_gender_display }}, {{ performer.age }}
+                    </div>
+                </div>
+                
+                <!-- Profile Stats -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600">Verification</span>
+                        {% if performer.is_verified %}
+                        <span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                            <i class="fas fa-check mr-1"></i> Verified
+                        </span>
+                        {% else %}
+                        <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">
+                            Pending
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600">VIP Status</span>
+                        {% if performer.is_vip %}
+                        <span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">
+                            <i class="fas fa-crown mr-1"></i> VIP
+                        </span>
+                        {% else %}
+                        <a href="#" class="text-sm text-purple-600 hover:text-purple-800">
+                            Upgrade
+                        </a>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600">Online Status</span>
+                        {% if performer.is_live %}
+                        <span class="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium animate-pulse">
+                            <i class="fas fa-circle mr-1"></i> Live Now
+                        </span>
+                        {% else %}
+                        <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">
+                            Offline
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Profile Actions -->
+                <div class="mt-6 space-y-3">
+                    <a href="{% url 'edit_profile' %}" 
+                       class="block w-full text-center px-4 py-2.5 bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 hover:from-purple-100 hover:to-pink-100 rounded-lg font-medium transition-all duration-300 hover:shadow-md border border-purple-200">
+                        <i class="fas fa-edit mr-2"></i>
+                        Edit Profile
+                    </a>
+                    
+                    <a href="{% url 'performer_detail' performer.user.username %}" 
+                       class="block w-full text-center px-4 py-2.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg font-medium transition-colors">
+                        <i class="fas fa-eye mr-2"></i>
+                        View Public Profile
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl border border-blue-200 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Quick Actions</h3>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <a href="{% url 'go_live' %}" 
+                       class="bg-white rounded-lg p-4 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-red-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-broadcast-tower text-red-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Go Live</div>
+                    </a>
+                    
+                    {% if performer.user.performer_profile.id %}
+                    <a href="{% url 'create_booking' performer.user.performer_profile.id %}" 
+                       class="bg-white rounded-lg p-4 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-green-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-calendar-plus text-green-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">New Booking</div>
+                    </a>
+                    {% else %}
+                    <a href="#" 
+                       class="bg-white rounded-lg p-4 text-center hover:shadow-md transition group opacity-50 cursor-not-allowed">
+                        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
+                            <i class="fas fa-calendar-plus text-gray-400"></i>
+                        </div>
+                        <div class="font-medium text-sm">New Booking</div>
+                    </a>
+                    {% endif %}
+                    
+                    <a href="{% url 'inbox' %}" 
+                       class="bg-white rounded-lg p-4 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-blue-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-envelope text-blue-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Messages</div>
+                    </a>
+                    
+                    <a href="{% url 'my_bookings' %}" 
+                       class="bg-white rounded-lg p-4 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-purple-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-calendar-alt text-purple-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">My Bookings</div>
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Earnings Overview -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Earnings Overview</h3>
+                
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">This Month</span>
+                        <span class="font-bold text-gray-800">Ksh {{ monthly_earnings|default:"0"|intcomma }}</span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Last Month</span>
+                        <span class="font-bold text-gray-800">Ksh {{ last_month_earnings|default:"0"|intcomma }}</span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Average per Booking</span>
+                        <span class="font-bold text-gray-800">
+                            Ksh {{ avg_booking_amount|default:"0"|floatformat:2|intcomma }}
+                        </span>
+                    </div>
+                    
+                    <div class="pt-4 border-t border-gray-200">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-gray-800">Total Earnings</span>
+                            <span class="text-2xl font-bold text-purple-600">Ksh {{ total_earnings|intcomma }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Platform Tips -->
+            <div class="bg-gradient-to-r from-yellow-50 to-amber-50 rounded-2xl border border-yellow-200 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Tips for Success</h3>
+                
+                <div class="space-y-3">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 w-6 h-6 rounded-full bg-yellow-100 flex items-center justify-center mr-3">
+                            <i class="fas fa-lightbulb text-yellow-600 text-xs"></i>
+                        </div>
+                        <p class="text-sm text-gray-700">
+                            Complete your profile to get 3x more bookings
+                        </p>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 w-6 h-6 rounded-full bg-yellow-100 flex items-center justify-center mr-3">
+                            <i class="fas fa-lightbulb text-yellow-600 text-xs"></i>
+                        </div>
+                        <p class="text-sm text-gray-700">
+                            Go live regularly to attract more clients
+                        </p>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 w-6 h-6 rounded-full bg-yellow-100 flex items-center justify-center mr-3">
+                            <i class="fas fa-lightbulb text-yellow-600 text-xs"></i>
+                        </div>
+                        <p class="text-sm text-gray-700">
+                            Respond quickly to booking requests
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 pt-4 border-t border-yellow-200">
+                    <a href="#" class="text-sm text-yellow-700 hover:text-yellow-800 font-medium">
+                        <i class="fas fa-graduation-cap mr-2"></i>
+                        View Performance Guide →
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Update current time
+    function updateCurrentTime() {
+        const now = new Date();
+        const timeElement = document.getElementById('current-time');
+        if (timeElement) {
+            timeElement.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+    }
+    
+    updateCurrentTime();
+    setInterval(updateCurrentTime, 60000); // Update every minute
+    
+    // Add hover effects to booking cards
+    document.querySelectorAll('.border-gray-200').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-2px)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+    
+    // Quick action cards animation
+    document.querySelectorAll('.group').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-4px)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+    
+    // Refresh dashboard data every 30 seconds
+    setTimeout(() => {
+        // In production, you would fetch updated data via AJAX
+        console.log('Dashboard data refreshed');
+    }, 30000);
+});
+</script>
+
+<style>
+/* Custom animations */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fadeInUp {
+    animation: fadeInUp 0.5s ease;
+}
+
+/* Card hover effects */
+.border-gray-200 {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.border-gray-200:hover {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+/* Live status pulse */
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+.animate-pulse {
+    animation: pulse 2s infinite;
+}
+
+/* Gradient text */
+.gradient-text {
+    background: linear-gradient(45deg, #8b5cf6, #ec4899);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    
+    .grid {
+        gap: 1rem;
+    }
+}
+</style>
+{% endblock %}

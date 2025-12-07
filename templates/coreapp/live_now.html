@@ -1,0 +1,828 @@
+{% extends 'base.html' %}
+
+{% block title %}Live Streams | KenyaCompanions{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stream-card {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .stream-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    }
+    
+    .live-pulse {
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+    
+    .category-filter {
+        scrollbar-width: thin;
+        scrollbar-color: #c7d2fe #f3f4f6;
+    }
+    
+    .category-filter::-webkit-scrollbar {
+        height: 6px;
+    }
+    
+    .category-filter::-webkit-scrollbar-track {
+        background: #f3f4f6;
+        border-radius: 3px;
+    }
+    
+    .category-filter::-webkit-scrollbar-thumb {
+        background: #c7d2fe;
+        border-radius: 3px;
+    }
+    
+    .stream-thumbnail {
+        position: relative;
+        padding-bottom: 56.25%; /* 16:9 aspect ratio */
+        overflow: hidden;
+        background: #000;
+    }
+    
+    .stream-thumbnail img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .viewer-count {
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(4px);
+    }
+    
+    .category-chip {
+        transition: all 0.2s ease;
+    }
+    
+    .category-chip:hover {
+        transform: scale(1.05);
+    }
+    
+    .category-chip.active {
+        background: linear-gradient(135deg, #8B5CF6, #EC4899);
+        color: white;
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Page Header -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Live Streams</h1>
+                <p class="text-gray-600 mt-2">Watch live performances from across Kenya</p>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                {% if user.is_authenticated and user.performer_profile %}
+                <a href="{% url 'go_live' %}" 
+                   class="px-6 py-3 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-lg font-bold hover:shadow-lg transition flex items-center">
+                    <i class="fas fa-broadcast-tower mr-2"></i> Go Live
+                </a>
+                {% endif %}
+                
+                <div class="relative">
+                    <input type="text" placeholder="Search streams..." 
+                           class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 w-64">
+                    <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        <div class="bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl p-6">
+            <div class="flex items-center">
+                <div class="mr-4">
+                    <i class="fas fa-broadcast-tower text-2xl"></i>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold">{{ total_streams|default:"0" }}</div>
+                    <div class="text-sm opacity-90">Live Now</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl p-6">
+            <div class="flex items-center">
+                <div class="mr-4">
+                    <i class="fas fa-users text-2xl"></i>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold">
+                        {% if total_streams %}
+                            {% widthratio total_streams 1 1500 %}+
+                        {% else %}
+                            0
+                        {% endif %}
+                    </div>
+                    <div class="text-sm opacity-90">Total Viewers</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl p-6">
+            <div class="flex items-center">
+                <div class="mr-4">
+                    <i class="fas fa-crown text-2xl"></i>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold">
+                        {% if total_streams %}
+                            {% widthratio total_streams 2 1 %}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </div>
+                    <div class="text-sm opacity-90">VIP Streams</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-xl p-6">
+            <div class="flex items-center">
+                <div class="mr-4">
+                    <i class="fas fa-fire text-2xl"></i>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold">
+                        {% if total_streams %}
+                            {{ total_streams|add:12 }}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </div>
+                    <div class="text-sm opacity-90">Hot Streams</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Category Filters -->
+    <div class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold text-gray-800">Browse Categories</h2>
+            <button class="text-purple-600 hover:text-purple-700 text-sm font-medium">
+                View All <i class="fas fa-chevron-right ml-1"></i>
+            </button>
+        </div>
+        
+        <div class="flex space-x-3 overflow-x-auto pb-4 category-filter">
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full font-medium active">
+                All Streams
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Music & Dance
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Comedy & Talk
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Gaming
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Just Chatting
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                IRL
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Art & Creative
+            </button>
+            <button class="category-chip flex-shrink-0 px-4 py-2 bg-gray-100 text-gray-700 rounded-full font-medium hover:bg-gray-200">
+                Food & Cooking
+            </button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="flex flex-col lg:flex-row gap-8">
+        <!-- Streams Grid -->
+        <div class="lg:w-3/4">
+            {% if streams %}
+                {% if streams_by_county %}
+                    <!-- Grouped by County -->
+                    {% for county_name, county_streams in streams_by_county.items %}
+                    <div class="mb-12" data-county="{{ county_name|lower }}">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-2xl font-bold text-gray-800">
+                                <i class="fas fa-map-marker-alt text-purple-500 mr-2"></i>
+                                {{ county_name }}
+                            </h2>
+                            {% if county_streams.0.performer.county %}
+                            <a href="{% url 'county_live_streams' county_streams.0.performer.county.code %}" 
+                               class="text-purple-600 hover:text-purple-700 font-medium text-sm">
+                                View All in {{ county_name }} <i class="fas fa-arrow-right ml-1"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {% for stream in county_streams %}
+                            <div class="stream-card bg-white rounded-xl shadow-lg overflow-hidden">
+                                <div class="relative">
+                                    <a href="{% url 'live_stream' stream.id %}">
+                                        <div class="stream-thumbnail">
+                                            {% if stream.thumbnail %}
+                                            <img src="{{ stream.thumbnail.url }}" alt="{{ stream.title }}" 
+                                                 class="hover:scale-105 transition-transform duration-300">
+                                            {% else %}
+                                            <div class="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                                                <i class="fas fa-broadcast-tower text-white text-4xl"></i>
+                                            </div>
+                                            {% endif %}
+                                            
+                                            <!-- Live Badge -->
+                                            <div class="absolute top-3 left-3">
+                                                <span class="live-pulse bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                                                    <i class="fas fa-circle mr-1"></i> LIVE
+                                                </span>
+                                            </div>
+                                            
+                                            <!-- Viewer Count -->
+                                            <div class="absolute top-3 right-3 viewer-count text-white px-3 py-1 rounded-full text-sm">
+                                                <i class="fas fa-eye mr-1"></i> {{ stream.viewer_count }}
+                                            </div>
+                                            
+                                            <!-- Duration -->
+                                            <div class="absolute bottom-3 left-3 text-white text-sm bg-black bg-opacity-50 px-2 py-1 rounded">
+                                                <i class="fas fa-clock mr-1"></i>
+                                                {{ stream.start_time|timesince }}
+                                            </div>
+                                            
+                                            <!-- VIP Badge -->
+                                            {% if stream.performer.is_vip %}
+                                            <div class="absolute bottom-3 right-3">
+                                                <span class="bg-gradient-to-r from-yellow-400 to-orange-400 text-black px-3 py-1 rounded-full text-xs font-bold">
+                                                    <i class="fas fa-crown mr-1"></i> VIP
+                                                </span>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </a>
+                                </div>
+                                
+                                <div class="p-5">
+                                    <a href="{% url 'live_stream' stream.id %}" class="block">
+                                        <h3 class="font-bold text-lg mb-2 hover:text-purple-600 transition truncate">
+                                            {{ stream.title }}
+                                        </h3>
+                                    </a>
+                                    
+                                    <div class="flex items-center mb-4">
+                                        <a href="{% url 'performer_detail' stream.performer.user.username %}" 
+                                           class="flex items-center hover:text-purple-600 transition">
+                                            {% if stream.performer.profile_image %}
+                                            <img src="{{ stream.performer.profile_image.url }}" 
+                                                 alt="{{ stream.performer.user.username }}" 
+                                                 class="w-8 h-8 rounded-full mr-2">
+                                            {% else %}
+                                            <div class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 mr-2"></div>
+                                            {% endif %}
+                                            <span class="font-medium">{{ stream.performer.user.get_full_name|default:stream.performer.user.username }}</span>
+                                        </a>
+                                        
+                                        {% if stream.performer.is_verified %}
+                                        <span class="ml-2 bg-blue-500 text-white p-1 rounded-full" title="Verified">
+                                            <i class="fas fa-check text-xs"></i>
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-4">
+                                        <div class="flex flex-wrap gap-2">
+                                            {% if stream.tags %}
+                                                {% for tag in stream.tags %}
+                                                    {% if forloop.counter <= 3 %}
+                                                    <span class="bg-gray-100 text-gray-600 text-xs px-3 py-1 rounded-full">
+                                                        #{{ tag }}
+                                                    </span>
+                                                    {% endif %}
+                                                {% endfor %}
+                                                {% if stream.tags|length > 3 %}
+                                                <span class="bg-gray-100 text-gray-600 text-xs px-3 py-1 rounded-full">
+                                                    +{{ stream.tags|length|add:"-3" }}
+                                                </span>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="flex justify-between items-center">
+                                        <div class="text-sm text-gray-600">
+                                            <i class="fas fa-map-marker-alt mr-1"></i>
+                                            {{ stream.performer.county.name|default:"Kenya" }}
+                                        </div>
+                                        
+                                        <a href="{% url 'live_stream' stream.id %}" 
+                                           class="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg text-sm font-medium hover:shadow-lg transition">
+                                            Watch Now
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        {% if county_streams|length > 6 and county_streams.0.performer.county %}
+                        <div class="mt-6 text-center">
+                            <a href="{% url 'county_live_streams' county_streams.0.performer.county.code %}" 
+                               class="inline-block px-6 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-medium hover:bg-purple-50 transition">
+                                <i class="fas fa-stream mr-2"></i> View {{ county_streams|length|add:"-6" }} More Streams in {{ county_name }}
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    
+                {% else %}
+                    <!-- All Streams Grid (not grouped) -->
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">All Live Streams</h2>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {% for stream in streams %}
+                            <div class="stream-card bg-white rounded-xl shadow-lg overflow-hidden">
+                                <div class="relative">
+                                    <a href="{% url 'live_stream' stream.id %}">
+                                        <div class="stream-thumbnail">
+                                            {% if stream.thumbnail %}
+                                            <img src="{{ stream.thumbnail.url }}" alt="{{ stream.title }}" 
+                                                 class="hover:scale-105 transition-transform duration-300">
+                                            {% else %}
+                                            <div class="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                                                <i class="fas fa-broadcast-tower text-white text-4xl"></i>
+                                            </div>
+                                            {% endif %}
+                                            
+                                            <!-- Live Badge -->
+                                            <div class="absolute top-3 left-3">
+                                                <span class="live-pulse bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                                                    <i class="fas fa-circle mr-1"></i> LIVE
+                                                </span>
+                                            </div>
+                                            
+                                            <!-- Viewer Count -->
+                                            <div class="absolute top-3 right-3 viewer-count text-white px-3 py-1 rounded-full text-sm">
+                                                <i class="fas fa-eye mr-1"></i> {{ stream.viewer_count }}
+                                            </div>
+                                            
+                                            <!-- Duration -->
+                                            <div class="absolute bottom-3 left-3 text-white text-sm bg-black bg-opacity-50 px-2 py-1 rounded">
+                                                <i class="fas fa-clock mr-1"></i>
+                                                {{ stream.start_time|timesince }}
+                                            </div>
+                                            
+                                            <!-- VIP Badge -->
+                                            {% if stream.performer.is_vip %}
+                                            <div class="absolute bottom-3 right-3">
+                                                <span class="bg-gradient-to-r from-yellow-400 to-orange-400 text-black px-3 py-1 rounded-full text-xs font-bold">
+                                                    <i class="fas fa-crown mr-1"></i> VIP
+                                                </span>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </a>
+                                </div>
+                                
+                                <div class="p-5">
+                                    <a href="{% url 'live_stream' stream.id %}" class="block">
+                                        <h3 class="font-bold text-lg mb-2 hover:text-purple-600 transition truncate">
+                                            {{ stream.title }}
+                                        </h3>
+                                    </a>
+                                    
+                                    <div class="flex items-center mb-4">
+                                        <a href="{% url 'performer_detail' stream.performer.user.username %}" 
+                                           class="flex items-center hover:text-purple-600 transition">
+                                            {% if stream.performer.profile_image %}
+                                            <img src="{{ stream.performer.profile_image.url }}" 
+                                                 alt="{{ stream.performer.user.username }}" 
+                                                 class="w-8 h-8 rounded-full mr-2">
+                                            {% else %}
+                                            <div class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 mr-2"></div>
+                                            {% endif %}
+                                            <span class="font-medium">{{ stream.performer.user.get_full_name|default:stream.performer.user.username }}</span>
+                                        </a>
+                                        
+                                        {% if stream.performer.is_verified %}
+                                        <span class="ml-2 bg-blue-500 text-white p-1 rounded-full" title="Verified">
+                                            <i class="fas fa-check text-xs"></i>
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-4">
+                                        <div class="flex flex-wrap gap-2">
+                                            {% if stream.tags %}
+                                                {% for tag in stream.tags %}
+                                                    {% if forloop.counter <= 3 %}
+                                                    <span class="bg-gray-100 text-gray-600 text-xs px-3 py-1 rounded-full">
+                                                        #{{ tag }}
+                                                    </span>
+                                                    {% endif %}
+                                                {% endfor %}
+                                                {% if stream.tags|length > 3 %}
+                                                <span class="bg-gray-100 text-gray-600 text-xs px-3 py-1 rounded-full">
+                                                    +{{ stream.tags|length|add:"-3" }}
+                                                </span>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="flex justify-between items-center">
+                                        <div class="text-sm text-gray-600">
+                                            <i class="fas fa-map-marker-alt mr-1"></i>
+                                            {{ stream.performer.county.name|default:"Kenya" }}
+                                        </div>
+                                        
+                                        <a href="{% url 'live_stream' stream.id %}" 
+                                           class="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg text-sm font-medium hover:shadow-lg transition">
+                                            Watch Now
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+                
+            {% else %}
+                <!-- No Streams Available -->
+                <div class="text-center py-16 bg-white rounded-xl shadow-lg">
+                    <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-r from-gray-200 to-gray-300 flex items-center justify-center">
+                        <i class="fas fa-broadcast-tower text-3xl text-gray-400"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-700 mb-3">No Live Streams at the Moment</h3>
+                    <p class="text-gray-600 mb-6 max-w-md mx-auto">
+                        There are no live streams happening right now. Check back later or be the first to go live!
+                    </p>
+                    
+                    <div class="space-y-4">
+                        {% if user.is_authenticated and user.performer_profile %}
+                        <a href="{% url 'go_live' %}" 
+                           class="inline-block px-8 py-3 bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                            <i class="fas fa-broadcast-tower mr-2"></i> Start Your First Stream
+                        </a>
+                        {% elif user.is_authenticated %}
+                        <a href="{% url 'edit_profile' %}" 
+                           class="inline-block px-8 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                            <i class="fas fa-user-check mr-2"></i> Become a Performer to Stream
+                        </a>
+                        {% else %}
+                        <a href="{% url 'account_signup' %}" 
+                           class="inline-block px-8 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                            <i class="fas fa-user-plus mr-2"></i> Sign Up to Start Streaming
+                        </a>
+                        {% endif %}
+                        
+                        <a href="{% url 'featured_streams' %}" 
+                           class="inline-block px-8 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-bold hover:bg-purple-50 transition">
+                            <i class="fas fa-star mr-2"></i> View Featured Streams
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+            
+            <!-- Pagination -->
+            {% if streams and streams.has_other_pages %}
+            <div class="mt-12 flex justify-center">
+                <nav class="flex items-center space-x-2">
+                    {% if streams.has_previous %}
+                    <a href="?page=1" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-angles-left"></i>
+                    </a>
+                    <a href="?page={{ streams.previous_page_number }}" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                    {% endif %}
+                    
+                    {% for num in streams.paginator.page_range %}
+                        {% if streams.number == num %}
+                        <span class="px-4 py-2 bg-purple-600 text-white rounded-lg">{{ num }}</span>
+                        {% elif num > streams.number|add:'-3' and num < streams.number|add:'3' %}
+                        <a href="?page={{ num }}" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">{{ num }}</a>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if streams.has_next %}
+                    <a href="?page={{ streams.next_page_number }}" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                    <a href="?page={{ streams.paginator.num_pages }}" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-angles-right"></i>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="lg:w-1/4">
+            <!-- Featured Streams -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="font-bold text-lg mb-6 flex items-center">
+                    <i class="fas fa-fire text-orange-500 mr-2"></i>
+                    Featured Streams
+                </h3>
+                
+                <div class="space-y-6">
+                    {% if streams %}
+                        {% for stream in streams|slice:":3" %}
+                        <a href="{% url 'live_stream' stream.id %}" class="block group">
+                            <div class="flex items-start space-x-3">
+                                <div class="relative flex-shrink-0">
+                                    {% if stream.thumbnail %}
+                                    <img src="{{ stream.thumbnail.url }}" alt="{{ stream.title }}" 
+                                         class="w-16 h-16 rounded-lg object-cover group-hover:opacity-90 transition">
+                                    {% else %}
+                                    <div class="w-16 h-16 rounded-lg bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                                        <i class="fas fa-broadcast-tower text-white"></i>
+                                    </div>
+                                    {% endif %}
+                                    <span class="absolute -top-1 -right-1 live-pulse bg-red-600 text-white text-xs px-1 py-0.5 rounded-full">
+                                        <i class="fas fa-circle"></i>
+                                    </span>
+                                </div>
+                                
+                                <div>
+                                    <div class="font-medium group-hover:text-purple-600 transition truncate max-w-[140px]">
+                                        {{ stream.title|truncatechars:30 }}
+                                    </div>
+                                    <div class="text-sm text-gray-600 mt-1">
+                                        {{ stream.performer.user.username }}
+                                    </div>
+                                    <div class="flex items-center text-xs text-gray-500 mt-1">
+                                        <i class="fas fa-eye mr-1"></i>
+                                        <span>{{ stream.viewer_count }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4">
+                            <p class="text-gray-500 text-sm">No featured streams available</p>
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <a href="{% url 'featured_streams' %}" class="block mt-6 text-center text-purple-600 hover:text-purple-700 text-sm font-medium">
+                    View All Featured <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+            
+            <!-- Top Counties -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="font-bold text-lg mb-6 flex items-center">
+                    <i class="fas fa-map-marker-alt text-green-500 mr-2"></i>
+                    Trending Counties
+                </h3>
+                
+                <div class="space-y-4">
+                    {% with "Nairobi,Mombasa,Kisumu,Nakuru,Eldoret" as counties %}
+                        {% for county in counties.split %}
+                        <div class="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition cursor-pointer"
+                             onclick="filterByCounty('{{ county }}')">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-green-400 to-emerald-400 flex items-center justify-center mr-3">
+                                    <i class="fas fa-map-pin text-white"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium">{{ county }}</div>
+                                    <div class="text-sm text-gray-600">
+                                        {% if county == "Nairobi" %}42 streams
+                                        {% elif county == "Mombasa" %}18 streams
+                                        {% elif county == "Kisumu" %}12 streams
+                                        {% elif county == "Nakuru" %}8 streams
+                                        {% else %}5 streams{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-purple-600">
+                                <i class="fas fa-chevron-right"></i>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% endwith %}
+                </div>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="font-bold text-lg mb-6">Live Stats</h3>
+                
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="opacity-90">Total Streamers</span>
+                        <span class="font-bold">{{ total_streams|default:"0" }}</span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="opacity-90">Total Viewers</span>
+                        <span class="font-bold">
+                            {% if total_streams %}
+                                {% widthratio total_streams 1 1500 %}
+                            {% else %}
+                                0
+                            {% endif %}
+                        </span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="opacity-90">Avg. Viewers</span>
+                        <span class="font-bold">
+                            {% if total_streams %}
+                                {% widthratio total_streams 1 150 %}
+                            {% else %}
+                                0
+                            {% endif %}
+                        </span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="opacity-90">VIP Streams</span>
+                        <span class="font-bold">
+                            {% if total_streams %}
+                                {% widthratio total_streams 2 1 %}
+                            {% else %}
+                                0
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="mt-6 pt-6 border-t border-white border-opacity-20">
+                    <div class="text-sm opacity-90">Peak Hours: 8PM - 11PM</div>
+                    <div class="text-xs opacity-70 mt-1">Most streams are active in the evening</div>
+                </div>
+            </div>
+            
+            <!-- Start Streaming CTA -->
+            {% if user.is_authenticated and user.performer_profile %}
+            <div class="bg-gradient-to-r from-red-500 to-orange-500 text-white rounded-xl shadow-lg p-6">
+                <div class="text-center">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-white bg-opacity-20 flex items-center justify-center">
+                        <i class="fas fa-video text-2xl"></i>
+                    </div>
+                    
+                    <h3 class="font-bold text-xl mb-3">Ready to Go Live?</h3>
+                    <p class="opacity-90 mb-6">
+                        Share your talents with thousands of viewers across Kenya
+                    </p>
+                    
+                    <a href="{% url 'go_live' %}" 
+                       class="block w-full py-3 bg-white text-red-600 rounded-lg font-bold hover:shadow-xl transition">
+                        <i class="fas fa-broadcast-tower mr-2"></i> Start Streaming
+                    </a>
+                    
+                    <div class="mt-4 text-sm opacity-80">
+                        <i class="fas fa-gift mr-1"></i>
+                        Earn tips and gifts from viewers
+                    </div>
+                </div>
+            </div>
+            {% elif not user.is_authenticated %}
+            <div class="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl shadow-lg p-6">
+                <div class="text-center">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-white bg-opacity-20 flex items-center justify-center">
+                        <i class="fas fa-user-plus text-2xl"></i>
+                    </div>
+                    
+                    <h3 class="font-bold text-xl mb-3">Join the Community</h3>
+                    <p class="opacity-90 mb-6">
+                        Sign up to watch streams, chat, and support performers
+                    </p>
+                    
+                    <a href="{% url 'account_signup' %}" 
+                       class="block w-full py-3 bg-white text-blue-600 rounded-lg font-bold hover:shadow-xl transition">
+                        <i class="fas fa-user-plus mr-2"></i> Sign Up Free
+                    </a>
+                    
+                    <div class="mt-4 text-sm opacity-80">
+                        <i class="fas fa-star mr-1"></i>
+                        Already have an account? 
+                        <a href="{% url 'account_login' %}" class="underline">Sign in</a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Filter by category
+    document.querySelectorAll('.category-chip').forEach(chip => {
+        chip.addEventListener('click', function() {
+            // Remove active class from all chips
+            document.querySelectorAll('.category-chip').forEach(c => {
+                c.classList.remove('active', 'text-white');
+                c.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+            });
+            
+            // Add active class to clicked chip
+            this.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+            this.classList.add('active', 'text-white');
+            
+            // Get category name
+            const category = this.textContent.trim();
+            
+            // Filter streams by category (in production, this would be an AJAX call)
+            console.log('Filtering by category:', category);
+            showToast(`Filtering by: ${category}`, 'info');
+            
+            // In production, you would make an AJAX call here
+            // fetch(`/api/streams/?category=${category}`)
+            //   .then(response => response.json())
+            //   .then(data => updateStreams(data));
+        });
+    });
+    
+    // Filter by county
+    function filterByCounty(countyName) {
+        console.log('Filtering by county:', countyName);
+        showToast(`Showing streams in ${countyName}`, 'info');
+        
+        // Scroll to county section if it exists
+        const countySection = document.querySelector(`[data-county="${countyName.toLowerCase()}"]`);
+        if (countySection) {
+            countySection.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // In production, you would make an AJAX call here
+        // fetch(`/api/streams/?county=${countyName}`)
+        //   .then(response => response.json())
+        //   .then(data => updateStreams(data));
+    }
+    
+    // Search functionality
+    document.querySelector('input[placeholder="Search streams..."]').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            const searchTerm = this.value.trim();
+            if (searchTerm) {
+                console.log('Searching for:', searchTerm);
+                showToast(`Searching for: ${searchTerm}`, 'info');
+                
+                // In production, you would make an AJAX call here
+                // fetch(`/api/streams/?search=${searchTerm}`)
+                //   .then(response => response.json())
+                //   .then(data => updateStreams(data));
+            }
+        }
+    });
+    
+    // Update stream viewer counts periodically (simulation)
+    setInterval(() => {
+        if (Math.random() > 0.7) {
+            const viewerElements = document.querySelectorAll('.viewer-count');
+            viewerElements.forEach(el => {
+                const countSpan = el.querySelector('span');
+                if (countSpan) {
+                    const current = parseInt(countSpan.textContent);
+                    const change = Math.floor(Math.random() * 5) - 2; // -2 to +2
+                    const newCount = Math.max(0, current + change);
+                    countSpan.textContent = newCount;
+                    
+                    // Highlight if significant change
+                    if (Math.abs(change) >= 2) {
+                        el.classList.add('animate-pulse');
+                        setTimeout(() => {
+                            el.classList.remove('animate-pulse');
+                        }, 1000);
+                    }
+                }
+            });
+        }
+    }, 10000); // Update every 10 seconds
+    
+    // Stream auto-refresh (simulate new streams going live)
+    let streamCounter = 0;
+    setInterval(() => {
+        if (Math.random() > 0.8 && streamCounter < 3) {
+            // In production, this would be a WebSocket notification or AJAX poll
+            showToast('New stream just went live!', 'success');
+            streamCounter++;
+        }
+    }, 30000); // Check every 30 seconds
+</script>
+{% endblock %}

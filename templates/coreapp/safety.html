@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Safety Guidelines - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-8 px-4">
+    <!-- Page Header -->
+    <div class="text-center mb-12">
+        <h1 class="text-4xl font-bold text-gray-800 mb-4">Safety Guidelines</h1>
+        <p class="text-gray-600">Your safety is our top priority</p>
+    </div>
+
+    <!-- Safety Tips -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Before Meeting -->
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                    <i class="fas fa-search text-blue-600 text-xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Before Meeting</h2>
+            </div>
+            <ul class="space-y-3 text-gray-700">
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Verify the person's profile and reviews</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Communicate through the platform until you feel comfortable</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Confirm details and expectations before meeting</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Share your plans with a trusted friend</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- During Meeting -->
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                    <i class="fas fa-user-friends text-green-600 text-xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">During Meeting</h2>
+            </div>
+            <ul class="space-y-3 text-gray-700">
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Meet in public places for first meetings</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Trust your instincts</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Keep personal items secure</span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                    <span>Set clear boundaries</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Emergency Contact -->
+    <div class="bg-red-50 border border-red-200 rounded-xl p-8 mt-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">Emergency Contacts</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-phone-alt text-red-600 text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-gray-800">Emergency</h3>
+                <p class="text-gray-600">999 or 112</p>
+            </div>
+            <div class="text-center">
+                <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-headset text-blue-600 text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-gray-800">Platform Support</h3>
+                <p class="text-gray-600">support@kenyacompanions.com</p>
+            </div>
+            <div class="text-center">
+                <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-shield-alt text-purple-600 text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-gray-800">Abuse Report</h3>
+                <p class="text-gray-600">abuse@kenyacompanions.com</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

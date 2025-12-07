@@ -1,0 +1,587 @@
+{% extends 'base.html' %}
+
+{% block title %}Send Message to {{ receiver.username }} | KenyaCompanions{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-container {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .message-bubble {
+        max-width: 70%;
+        border-radius: 18px;
+        position: relative;
+    }
+    .message-bubble.sent {
+        background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 100%);
+        color: white;
+        border-bottom-right-radius: 4px;
+    }
+    .message-bubble.received {
+        background: #f0f0f0;
+        color: #333;
+        border-bottom-left-radius: 4px;
+    }
+    .message-bubble.sent::after {
+        content: '';
+        position: absolute;
+        right: -8px;
+        bottom: 0;
+        width: 0;
+        height: 0;
+        border-left: 8px solid #8B5CF6;
+        border-right: 8px solid transparent;
+        border-top: 8px solid transparent;
+        border-bottom: 8px solid #8B5CF6;
+    }
+    .message-bubble.received::before {
+        content: '';
+        position: absolute;
+        left: -8px;
+        bottom: 0;
+        width: 0;
+        height: 0;
+        border-right: 8px solid #f0f0f0;
+        border-left: 8px solid transparent;
+        border-top: 8px solid transparent;
+        border-bottom: 8px solid #f0f0f0;
+    }
+    .quick-action-btn {
+        padding: 6px 12px;
+        background: #f3f4f6;
+        border-radius: 20px;
+        font-size: 14px;
+        color: #4b5563;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+    }
+    .quick-action-btn:hover {
+        background: #e5e7eb;
+        transform: translateY(-2px);
+    }
+    #messages-container::-webkit-scrollbar {
+        width: 6px;
+    }
+    #messages-container::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    #messages-container::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 10px;
+    }
+    #messages-container::-webkit-scrollbar-thumb:hover {
+        background: #a1a1a1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-50">
+    <!-- Header -->
+    <div class="message-container text-white">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center">
+                <a href="{% url 'inbox' %}" class="mr-4 text-white hover:text-gray-200">
+                    <i class="fas fa-arrow-left text-xl"></i>
+                </a>
+                <div class="flex items-center">
+                    <!-- Receiver Avatar -->
+                    <div class="mr-3">
+                        {% if receiver.performer_profile and receiver.performer_profile.profile_image %}
+                        <img src="{{ receiver.performer_profile.profile_image.url }}" 
+                             alt="{{ receiver.username }}" 
+                             class="w-12 h-12 rounded-full border-2 border-white">
+                        {% else %}
+                        <div class="w-12 h-12 rounded-full border-2 border-white bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                            <i class="fas fa-user text-white"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Receiver Info -->
+                    <div>
+                        <h1 class="text-xl font-bold">{{ receiver.get_full_name|default:receiver.username }}</h1>
+                        <div class="flex items-center text-sm opacity-90">
+                            {% if receiver.performer_profile %}
+                            <span class="mr-2">{{ receiver.performer_profile.get_gender_display }}, {{ receiver.performer_profile.age }}</span>
+                            {% endif %}
+                            {% if receiver.performer_profile and receiver.performer_profile.county %}
+                            <span><i class="fas fa-map-marker-alt mr-1"></i> {{ receiver.performer_profile.county.name }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="ml-auto flex space-x-3">
+                    <button class="p-2 text-white hover:bg-white hover:bg-opacity-20 rounded-full transition">
+                        <i class="fas fa-phone-alt"></i>
+                    </button>
+                    <button class="p-2 text-white hover:bg-white hover:bg-opacity-20 rounded-full transition">
+                        <i class="fas fa-video"></i>
+                    </button>
+                    <button class="p-2 text-white hover:bg-white hover:bg-opacity-20 rounded-full transition">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Messages Container -->
+    <div class="container mx-auto px-4 py-6">
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <!-- Messages List -->
+            <div id="messages-container" class="p-6 h-[500px] overflow-y-auto custom-scrollbar">
+                <!-- Messages will be loaded via JavaScript -->
+                <div class="text-center py-12 text-gray-500">
+                    <i class="fas fa-comments text-4xl mb-4 opacity-50"></i>
+                    <p>Start a conversation with {{ receiver.username }}</p>
+                </div>
+            </div>
+            
+            <!-- Message Input Form -->
+            <div class="border-t p-6">
+                <form id="message-form" class="flex gap-3">
+                    {% csrf_token %}
+                    <input type="hidden" id="receiver_id" value="{{ receiver.id }}">
+                    
+                    <!-- Attachments -->
+                    <button type="button" class="p-3 text-gray-600 hover:text-purple-600 transition">
+                        <i class="fas fa-paperclip text-xl"></i>
+                    </button>
+                    
+                    <!-- Emoji -->
+                    <button type="button" class="p-3 text-gray-600 hover:text-purple-600 transition">
+                        <i class="far fa-smile text-xl"></i>
+                    </button>
+                    
+                    <!-- Message Input -->
+                    <div class="flex-1">
+                        <input type="text" 
+                               id="message-input" 
+                               placeholder="Type your message..." 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                               autocomplete="off">
+                    </div>
+                    
+                    <!-- Send Button -->
+                    <button type="submit" 
+                            class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-full font-medium hover:shadow-lg transition">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </form>
+                
+                <!-- Quick Actions -->
+                <div class="flex flex-wrap gap-2 mt-4">
+                    <button type="button" class="quick-action-btn" data-text="Hello!">
+                        👋 Hello!
+                    </button>
+                    <button type="button" class="quick-action-btn" data-text="How are you?">
+                        😊 How are you?
+                    </button>
+                    <button type="button" class="quick-action-btn" data-text="Are you available now?">
+                        ⏰ Available now?
+                    </button>
+                    <button type="button" class="quick-action-btn" data-text="Let's book an appointment">
+                        📅 Book appointment
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- User Info Card -->
+        <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+            <h3 class="font-bold text-lg mb-4">About {{ receiver.username }}</h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Basic Info -->
+                <div>
+                    <h4 class="font-medium text-gray-700 mb-3">Basic Information</h4>
+                    <div class="space-y-2">
+                        {% if receiver.performer_profile %}
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <span class="ml-2">{{ receiver.performer_profile.get_gender_display }}</span>
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-birthday-cake"></i>
+                            </div>
+                            <span class="ml-2">{{ receiver.performer_profile.age }} years old</span>
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-map-marker-alt"></i>
+                            </div>
+                            <span class="ml-2">
+                                {% if receiver.performer_profile.town %}{{ receiver.performer_profile.town.name }}, {% endif %}
+                                {{ receiver.performer_profile.county.name|default:"Kenya" }}
+                            </span>
+                        </div>
+                        {% else %}
+                        <p class="text-gray-500">No performer profile found</p>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Verification Status -->
+                <div>
+                    <h4 class="font-medium text-gray-700 mb-3">Verification Status</h4>
+                    <div class="space-y-2">
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <span class="ml-2">
+                                {% if receiver.performer_profile and receiver.performer_profile.is_verified %}
+                                <span class="text-green-600 font-medium">Verified</span>
+                                {% else %}
+                                <span class="text-gray-500">Not Verified</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                            <span class="ml-2">
+                                {% if receiver.performer_profile and receiver.performer_profile.is_vip %}
+                                <span class="text-yellow-600 font-medium">VIP Member</span>
+                                {% else %}
+                                <span class="text-gray-500">Standard Member</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <div class="w-6 text-gray-500">
+                                <i class="fas fa-broadcast-tower"></i>
+                            </div>
+                            <span class="ml-2">
+                                {% if receiver.performer_profile and receiver.performer_profile.is_live %}
+                                <span class="text-red-600 font-medium">Live Now</span>
+                                {% else %}
+                                <span class="text-gray-500">Offline</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Actions -->
+                <div>
+                    <h4 class="font-medium text-gray-700 mb-3">Quick Actions</h4>
+                    <div class="space-y-3">
+                        {% if receiver.performer_profile %}
+                        <a href="{% url 'create_booking' receiver.performer_profile.id %}" 
+                           class="block w-full px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white text-center rounded-lg hover:shadow-lg transition">
+                            Book Appointment
+                        </a>
+                        {% endif %}
+                        
+                        <a href="{% url 'performer_detail' receiver.username %}" 
+                           class="block w-full px-4 py-2 border-2 border-purple-600 text-purple-600 text-center rounded-lg hover:bg-purple-50 transition">
+                            View Profile
+                        </a>
+                        
+                        <button type="button" 
+                                class="block w-full px-4 py-2 border-2 border-gray-300 text-gray-700 text-center rounded-lg hover:bg-gray-50 transition">
+                            Report User
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Templates for Messages -->
+<template id="message-template-sent">
+    <div class="flex justify-end mb-4">
+        <div class="message-bubble sent p-4">
+            <div class="message-content"></div>
+            <div class="text-xs opacity-75 mt-1 text-right message-time"></div>
+        </div>
+    </div>
+</template>
+
+<template id="message-template-received">
+    <div class="flex justify-start mb-4">
+        <div class="message-bubble received p-4">
+            <div class="message-content"></div>
+            <div class="text-xs opacity-75 mt-1 message-time"></div>
+        </div>
+    </div>
+</template>
+
+<script>
+    // Get CSRF token
+    function getCSRFToken() {
+        const cookieValue = document.cookie
+            .split('; ')
+            .find(row => row.startsWith('csrftoken='))
+            ?.split('=')[1];
+        return cookieValue;
+    }
+
+    // Safe date formatting that won't throw errors
+    function formatTime(dateString) {
+        try {
+            if (!dateString) return 'Just now';
+            
+            // If it's already formatted by Django
+            if (dateString.includes('AM') || dateString.includes('PM')) {
+                return dateString;
+            }
+            
+            // Try parsing
+            const date = new Date(dateString);
+            
+            // If invalid date
+            if (isNaN(date.getTime())) {
+                return 'Just now';
+            }
+            
+            return date.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            });
+        } catch (error) {
+            return 'Just now';
+        }
+    }
+
+    function formatDate(dateString) {
+        try {
+            if (!dateString) return 'Today';
+            
+            // If it's already formatted by Django
+            if (dateString.includes('-') && dateString.length === 10) {
+                const [year, month, day] = dateString.split('-');
+                const date = new Date(year, month - 1, day);
+                const today = new Date();
+                
+                if (date.toDateString() === today.toDateString()) {
+                    return 'Today';
+                }
+                
+                const yesterday = new Date(today);
+                yesterday.setDate(yesterday.getDate() - 1);
+                
+                if (date.toDateString() === yesterday.toDateString()) {
+                    return 'Yesterday';
+                }
+                
+                return date.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+                });
+            }
+            
+            const date = new Date(dateString);
+            
+            if (isNaN(date.getTime())) {
+                return 'Today';
+            }
+            
+            const today = new Date();
+            if (date.toDateString() === today.toDateString()) {
+                return 'Today';
+            }
+            
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            if (date.toDateString() === yesterday.toDateString()) {
+                return 'Yesterday';
+            }
+            
+            return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
+            });
+        } catch (error) {
+            return 'Today';
+        }
+    }
+
+    // Load messages
+    async function loadMessages() {
+        const receiverId = document.getElementById('receiver_id').value;
+        
+        try {
+            const response = await fetch(`/messages/${receiverId}/`, {
+                headers: {
+                    'X-CSRFToken': getCSRFToken()
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                const container = document.getElementById('messages-container');
+                
+                // Clear only if we have messages
+                if (data.messages && data.messages.length > 0) {
+                    container.innerHTML = '';
+                    
+                    let currentDate = null;
+                    
+                    data.messages.forEach(message => {
+                        // Safely get date string
+                        const messageDate = message.created_at ? 
+                            new Date(message.created_at).toDateString() : 
+                            new Date().toDateString();
+                        
+                        // Add date separator if new date
+                        if (currentDate !== messageDate) {
+                            currentDate = messageDate;
+                            const dateDiv = document.createElement('div');
+                            dateDiv.className = 'text-center my-4';
+                            const formattedDate = formatDate(message.created_at || new Date().toISOString());
+                            dateDiv.innerHTML = `
+                                <span class="px-4 py-1 bg-gray-100 text-gray-600 text-sm rounded-full">
+                                    ${formattedDate}
+                                </span>
+                            `;
+                            container.appendChild(dateDiv);
+                        }
+                        
+                        // Create message element
+                        const templateId = message.is_sender ? 'message-template-sent' : 'message-template-received';
+                        const template = document.getElementById(templateId).content.cloneNode(true);
+                        
+                        template.querySelector('.message-content').textContent = message.content || '';
+                        // Use formatted_time from Django if available, otherwise format it
+                        template.querySelector('.message-time').textContent = 
+                            message.formatted_time || formatTime(message.created_at);
+                        
+                        container.appendChild(template);
+                    });
+                    
+                    // Scroll to bottom
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    // Show empty state
+                    container.innerHTML = `
+                        <div class="text-center py-12 text-gray-500">
+                            <i class="fas fa-comments text-4xl mb-4 opacity-50"></i>
+                            <p>Start a conversation with ${document.querySelector('h1').textContent || 'this user'}</p>
+                            <p class="text-sm mt-2">No messages yet. Say hello!</p>
+                        </div>
+                    `;
+                }
+            } else {
+                console.error('Failed to load messages:', data.error);
+            }
+        } catch (error) {
+            console.error('Error loading messages:', error);
+            // Show error state
+            const container = document.getElementById('messages-container');
+            container.innerHTML = `
+                <div class="text-center py-12 text-gray-500">
+                    <i class="fas fa-exclamation-triangle text-4xl mb-4 text-red-500"></i>
+                    <p>Failed to load messages</p>
+                    <p class="text-sm mt-2">Please check your connection and try again</p>
+                    <button onclick="loadMessages()" class="mt-4 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                        Retry
+                    </button>
+                </div>
+            `;
+        }
+    }
+
+    // Send message
+    document.getElementById('message-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const receiverId = document.getElementById('receiver_id').value;
+        const messageInput = document.getElementById('message-input');
+        const content = messageInput.value.trim();
+        
+        if (!content) return;
+        
+        try {
+            const response = await fetch('/messages/send/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    receiver_id: receiverId,
+                    content: content
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                messageInput.value = '';
+                loadMessages();
+            } else {
+                alert('Failed to send message: ' + data.error);
+            }
+        } catch (error) {
+            console.error('Error sending message:', error);
+            alert('Failed to send message');
+        }
+    });
+
+    // Quick action buttons
+    document.querySelectorAll('.quick-action-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const text = this.getAttribute('data-text');
+            document.getElementById('message-input').value = text;
+            document.getElementById('message-input').focus();
+        });
+    });
+
+    // Auto-focus message input
+    document.getElementById('message-input').focus();
+
+    // Load messages on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadMessages();
+        
+        // Refresh messages every 10 seconds
+        setInterval(loadMessages, 10000);
+    });
+
+    // Enter key to send message
+    document.getElementById('message-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('message-form').dispatchEvent(new Event('submit'));
+        }
+    });
+
+    // Press Enter to send, Ctrl+Enter for new line
+    document.getElementById('message-input').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            if (e.ctrlKey || e.shiftKey) {
+                // Allow new line
+                return;
+            } else {
+                // Send message
+                e.preventDefault();
+                document.getElementById('message-form').dispatchEvent(new Event('submit'));
+            }
+        }
+    });
+</script>
+{% endblock %}

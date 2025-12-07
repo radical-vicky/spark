@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirm Booking - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-2xl">
+    <div class="bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-green-100 flex items-center justify-center">
+                <i class="fas fa-check-circle text-green-500 text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800">Confirm Booking</h1>
+            <p class="text-gray-600 mt-2">Booking #{{ booking.id }}</p>
+        </div>
+        
+        <div class="mb-8 p-6 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl">
+            <h2 class="text-xl font-bold text-green-800 mb-3">Booking Details</h2>
+            
+            <div class="space-y-3">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Client:</span>
+                    <span class="font-bold">{{ booking.client.username }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Date & Time:</span>
+                    <span class="font-bold">{{ booking.booking_date|date:"F j, Y g:i A" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Duration:</span>
+                    <span class="font-bold">{{ booking.duration_hours }} hour{{ booking.duration_hours|pluralize }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Location:</span>
+                    <span class="font-bold">{{ booking.location }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Amount:</span>
+                    <span class="font-bold text-green-600">Ksh {{ booking.amount|intcomma }}</span>
+                </div>
+            </div>
+            
+            {% if booking.special_requests %}
+            <div class="mt-4 pt-4 border-t border-green-200">
+                <div class="text-gray-600">Special Requests:</div>
+                <p class="text-gray-700 mt-1">{{ booking.special_requests }}</p>
+            </div>
+            {% endif %}
+        </div>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                <div class="flex items-start">
+                    <i class="fas fa-info-circle text-blue-500 mt-1 mr-3"></i>
+                    <div>
+                        <p class="text-sm text-blue-800">
+                            By confirming this booking, you agree to:
+                        </p>
+                        <ul class="text-xs text-blue-700 mt-2 space-y-1">
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Be available at the scheduled time
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Provide the agreed-upon services
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check mt-1 mr-2 text-green-500"></i>
+                                Follow our community guidelines
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row gap-4">
+                <a href="{% url 'booking_detail' booking.id %}" 
+                   class="flex-1 px-6 py-3.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-400 transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    Go Back
+                </a>
+                <button type="submit" 
+                        class="flex-1 px-6 py-3.5 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-check-circle"></i>
+                    Confirm Booking
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

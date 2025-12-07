@@ -1,0 +1,778 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Booking Details #{{ booking.id }} - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- Header with Navigation -->
+    <div class="mb-8">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <a href="{% url 'my_bookings' %}" 
+                   class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 hover:from-purple-100 hover:to-pink-100 rounded-xl font-medium transition-all duration-300 hover:shadow-md border border-purple-200">
+                    <i class="fas fa-arrow-left"></i>
+                    <span>Back to My Bookings</span>
+                </a>
+            </div>
+            <div class="text-right">
+                <h1 class="text-3xl font-bold text-gray-800">Booking Details</h1>
+                <p class="text-gray-600 mt-2">Booking #{{ booking.id }}</p>
+            </div>
+        </div>
+        
+        <!-- Booking Status Banner -->
+        <div class="mb-8 p-6 rounded-2xl 
+            {% if booking.status == 'confirmed' %}bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200
+            {% elif booking.status == 'pending' %}bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200
+            {% elif booking.status == 'completed' %}bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200
+            {% else %}bg-gradient-to-r from-red-50 to-rose-50 border border-red-200{% endif %}">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-3xl font-bold text-gray-800">
+                            {% if booking.status == 'confirmed' %}
+                            <i class="fas fa-check-circle text-green-500"></i>
+                            {% elif booking.status == 'pending' %}
+                            <i class="fas fa-clock text-yellow-500"></i>
+                            {% elif booking.status == 'completed' %}
+                            <i class="fas fa-calendar-check text-blue-500"></i>
+                            {% else %}
+                            <i class="fas fa-times-circle text-red-500"></i>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">Booking {{ booking.status|title }}</h2>
+                            <p class="text-gray-600">
+                                {% if booking.status == 'pending' %}
+                                Waiting for performer confirmation
+                                {% elif booking.status == 'confirmed' %}
+                                Confirmed and scheduled
+                                {% elif booking.status == 'completed' %}
+                                Successfully completed
+                                {% else %}
+                                Cancelled
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-right">
+                    <div class="text-3xl font-bold text-purple-600">Ksh {{ booking.amount|intcomma }}</div>
+                    <div class="text-gray-600">{{ booking.duration_hours }} hour{{ booking.duration_hours|pluralize }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Success/Error Messages -->
+    {% if messages %}
+    <div class="mb-8 space-y-4">
+        {% for message in messages %}
+        <div class="rounded-xl border p-4 {% if message.tags == 'success' %}bg-gradient-to-r from-green-50 to-emerald-50 border-green-200
+            {% elif message.tags == 'error' %}bg-gradient-to-r from-red-50 to-rose-50 border-red-200
+            {% else %}bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-200{% endif %}">
+            <div class="flex items-start">
+                <div class="flex-shrink-0">
+                    <i class="fas fa-{% if message.tags == 'success' %}check-circle text-green-500{% elif message.tags == 'error' %}exclamation-triangle text-red-500{% else %}info-circle text-blue-500{% endif %} text-xl mr-3"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="font-medium {% if message.tags == 'success' %}text-green-800{% elif message.tags == 'error' %}text-red-800{% else %}text-blue-800{% endif %}">
+                        {{ message }}
+                    </p>
+                </div>
+                <button type="button" class="ml-4 text-gray-400 hover:text-gray-600 dismiss-message">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left Column - Booking Details -->
+        <div class="lg:col-span-2">
+            <!-- Booking Information Card -->
+            <div class="bg-white rounded-2xl shadow-xl p-8 mb-8">
+                <div class="flex items-center mb-6">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center mr-4 shadow-lg">
+                        <i class="fas fa-calendar-alt text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">Booking Information</h2>
+                        <p class="text-gray-600">Details about this booking</p>
+                    </div>
+                </div>
+                
+                <div class="space-y-6">
+                    <!-- Date & Time -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="far fa-calendar mr-2 text-purple-500"></i>
+                                Date
+                            </label>
+                            <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                {{ booking.booking_date|date:"l, F j, Y" }}
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                <i class="far fa-clock mr-2 text-purple-500"></i>
+                                Time
+                            </label>
+                            <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                {{ booking.booking_date|time:"g:i A" }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Duration -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-hourglass-half mr-2 text-blue-500"></i>
+                            Duration
+                        </label>
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            {{ booking.duration_hours }} hour{{ booking.duration_hours|pluralize }}
+                            {% if booking.duration_hours == 1 %}
+                            (Quick Meet)
+                            {% elif booking.duration_hours == 2 %}
+                            (Standard)
+                            {% elif booking.duration_hours >= 4 %}
+                            (Extended)
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Location -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-map-marker-alt mr-2 text-green-500"></i>
+                            Location
+                        </label>
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            {{ booking.location }}
+                        </div>
+                        {% if booking.special_requests %}
+                        <p class="text-xs text-gray-500 mt-2">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Exact address will be shared after confirmation
+                        </p>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Service Type -->
+                    {% if booking.service_type %}
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-concierge-bell mr-2 text-yellow-500"></i>
+                            Service Type
+                        </label>
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            {{ booking.get_service_type_display }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Special Requests -->
+                    {% if booking.special_requests %}
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-star mr-2 text-pink-500"></i>
+                            Special Requests
+                        </label>
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 whitespace-pre-line">
+                            {{ booking.special_requests }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Booking Timeline -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-history mr-2 text-gray-500"></i>
+                            Booking Timeline
+                        </label>
+                        <div class="space-y-4">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-8 h-8 rounded-full bg-green-500 flex items-center justify-center mr-3">
+                                    <i class="fas fa-check text-white text-xs"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Booking Created</div>
+                                    <div class="text-sm text-gray-600">{{ booking.created_at|date:"M d, Y g:i A" }}</div>
+                                </div>
+                            </div>
+                            
+                            {% if booking.updated_at != booking.created_at %}
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center mr-3">
+                                    <i class="fas fa-sync-alt text-white text-xs"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-gray-800">Last Updated</div>
+                                    <div class="text-sm text-gray-600">{{ booking.updated_at|date:"M d, Y g:i A" }}</div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Actions Card -->
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <h3 class="text-xl font-bold text-gray-800 mb-6">Booking Actions</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% if booking.status == 'pending' and request.user == booking.performer.user %}
+                    <!-- Performer Actions for Pending Booking -->
+                    <form method="POST" action="{% url 'confirm_booking' booking.id %}" class="w-full">
+                        {% csrf_token %}
+                        <button type="submit" 
+                                class="w-full px-6 py-3.5 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                            <i class="fas fa-check-circle"></i>
+                            Confirm Booking
+                        </button>
+                    </form>
+                    
+                    <a href="{% url 'cancel_booking' booking.id %}" 
+                       class="px-6 py-3.5 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl hover:shadow-md transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                        <i class="fas fa-times"></i>
+                        Decline Booking
+                    </a>
+                    
+                    {% elif booking.status == 'pending' and request.user == booking.client %}
+                    <!-- Client Actions for Pending Booking -->
+                    <a href="{% url 'cancel_booking' booking.id %}" 
+                       class="px-6 py-3.5 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl hover:shadow-md transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                        <i class="fas fa-times"></i>
+                        Cancel Request
+                    </a>
+                    
+                    <button type="button" 
+                            onclick="showMessageModal()"
+                            class="px-6 py-3.5 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-envelope"></i>
+                        Send Message
+                    </button>
+                    
+                    {% elif booking.status == 'confirmed' and request.user == booking.client %}
+                    <!-- Client Actions for Confirmed Booking -->
+                    <form method="POST" action="{% url 'complete_booking' booking.id %}" class="w-full">
+                        {% csrf_token %}
+                        <button type="submit" 
+                                class="w-full px-6 py-3.5 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                            <i class="fas fa-check-double"></i>
+                            Mark as Completed
+                        </button>
+                    </form>
+                    
+                    <a href="{% url 'cancel_booking' booking.id %}" 
+                       class="px-6 py-3.5 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl hover:shadow-md transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                        <i class="fas fa-times"></i>
+                        Cancel Booking
+                    </a>
+                    
+                    {% elif booking.status == 'completed' %}
+                    <!-- Actions for Completed Booking -->
+                    {% if not has_review and request.user == booking.client %}
+                    <a href="{% url 'create_review' booking.id %}" 
+                       class="px-6 py-3.5 bg-gradient-to-r from-yellow-500 to-amber-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-star"></i>
+                        Write a Review
+                    </a>
+                    {% endif %}
+                    
+                    <button type="button" 
+                            onclick="showMessageModal()"
+                            class="px-6 py-3.5 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-envelope"></i>
+                        Send Message
+                    </button>
+                    
+                    {% elif booking.status == 'cancelled' %}
+                    <!-- Actions for Cancelled Booking -->
+                    {% if request.user == booking.client %}
+                    <a href="{% url 'create_booking' booking.performer.id %}" 
+                       class="px-6 py-3.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-redo"></i>
+                        Book Again
+                    </a>
+                    {% endif %}
+                    
+                    <button type="button" 
+                            onclick="showMessageModal()"
+                            class="px-6 py-3.5 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                        <i class="fas fa-envelope"></i>
+                        Send Message
+                    </button>
+                    {% endif %}
+                </div>
+                
+                <!-- Additional Options -->
+                <div class="mt-6 pt-6 border-t border-gray-200">
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" 
+                                onclick="printBooking()"
+                                class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-300 font-medium flex items-center gap-2">
+                            <i class="fas fa-print"></i>
+                            Print Details
+                        </button>
+                        
+                        <button type="button" 
+                                onclick="shareBooking()"
+                                class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-300 font-medium flex items-center gap-2">
+                            <i class="fas fa-share-alt"></i>
+                            Share
+                        </button>
+                        
+                        {% if request.user == booking.client %}
+                        <a href="{% url 'send_message' booking.performer.user.username %}" 
+                           class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-300 font-medium flex items-center gap-2">
+                            <i class="fas fa-comment-dots"></i>
+                            Message {{ booking.performer.user.username }}
+                        </a>
+                        {% else %}
+                        <a href="{% url 'send_message' booking.client.username %}" 
+                           class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-300 font-medium flex items-center gap-2">
+                            <i class="fas fa-comment-dots"></i>
+                            Message {{ booking.client.username }}
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column - User Information -->
+        <div class="space-y-8">
+            <!-- Performer Information Card -->
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center mr-3">
+                        <i class="fas fa-user text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">Performer</h3>
+                </div>
+                
+                <div class="text-center">
+                    {% if booking.performer.profile_image %}
+                    <img src="{{ booking.performer.profile_image.url }}" 
+                         class="w-24 h-24 rounded-full object-cover border-4 border-white shadow-lg mx-auto mb-4">
+                    {% else %}
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-3xl font-bold border-4 border-white shadow-lg mx-auto mb-4">
+                        {{ booking.performer.user.first_name|first|default:booking.performer.user.username|first|upper }}
+                    </div>
+                    {% endif %}
+                    
+                    <h4 class="font-bold text-gray-800 text-xl">{{ booking.performer.user.get_full_name|default:booking.performer.user.username }}</h4>
+                    
+                    <div class="flex flex-wrap justify-center gap-2 mt-3">
+                        {% if booking.performer.is_verified %}
+                        <span class="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                            <i class="fas fa-check mr-1"></i> Verified
+                        </span>
+                        {% endif %}
+                        {% if booking.performer.is_vip %}
+                        <span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">
+                            <i class="fas fa-crown mr-1"></i> VIP
+                        </span>
+                        {% endif %}
+                        {% if booking.performer.is_live %}
+                        <span class="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium animate-pulse">
+                            <i class="fas fa-circle mr-1"></i> Live
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-4 space-y-2">
+                        <div class="flex items-center justify-center text-gray-600">
+                            <i class="fas fa-user mr-2"></i>
+                            {{ booking.performer.get_gender_display }}, {{ booking.performer.age }}
+                        </div>
+                        {% if booking.performer.county %}
+                        <div class="flex items-center justify-center text-gray-600">
+                            <i class="fas fa-map-marker-alt mr-2"></i>
+                            {{ booking.performer.county.name }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-6">
+                        <a href="{% url 'performer_detail' booking.performer.user.username %}" 
+                           class="px-4 py-2.5 bg-gradient-to-r from-purple-50 to-pink-50 text-purple-700 hover:from-purple-100 hover:to-pink-100 rounded-lg font-medium transition-all duration-300 hover:shadow-md border border-purple-200 inline-flex items-center gap-2">
+                            <i class="fas fa-eye"></i>
+                            View Profile
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Client Information Card -->
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center mr-3">
+                        <i class="fas fa-user-tie text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">Client</h3>
+                </div>
+                
+                <div class="text-center">
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 flex items-center justify-center text-white text-3xl font-bold border-4 border-white shadow-lg mx-auto mb-4">
+                        {{ booking.client.first_name|first|default:booking.client.username|first|upper }}
+                    </div>
+                    
+                    <h4 class="font-bold text-gray-800 text-xl">{{ booking.client.get_full_name|default:booking.client.username }}</h4>
+                    
+                    <div class="mt-4 space-y-2">
+                        <div class="flex items-center justify-center text-gray-600">
+                            <i class="fas fa-user mr-2"></i>
+                            {{ booking.client.username }}
+                        </div>
+                        <div class="flex items-center justify-center text-gray-600">
+                            <i class="fas fa-envelope mr-2"></i>
+                            {{ booking.client.email }}
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <a href="{% url 'send_message' booking.client.username %}" 
+                           class="px-4 py-2.5 bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-700 hover:from-blue-100 hover:to-cyan-100 rounded-lg font-medium transition-all duration-300 hover:shadow-md border border-blue-200 inline-flex items-center gap-2">
+                            <i class="fas fa-envelope"></i>
+                            Send Message
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Review Card (if exists) -->
+            {% if booking.review %}
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-yellow-500 to-amber-500 flex items-center justify-center mr-3">
+                        <i class="fas fa-star text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800">Review</h3>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-gray-800">
+                                {% if booking.review.is_anonymous %}Anonymous{% else %}{{ booking.review.reviewer.username }}{% endif %}
+                            </div>
+                            <div class="text-sm text-gray-600">{{ booking.review.created_at|date:"M d, Y" }}</div>
+                        </div>
+                        <div class="text-2xl text-yellow-500">
+                            {% for i in "12345" %}
+                                {% if forloop.counter <= booking.review.rating %}★{% else %}☆{% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="text-gray-700 leading-relaxed border-t border-gray-100 pt-4">
+                        {{ booking.review.comment|linebreaks }}
+                    </div>
+                    
+                    {% if request.user == booking.review.reviewer %}
+                    <div class="flex gap-2 pt-4 border-t border-gray-100">
+                        <a href="{% url 'edit_review' booking.review.id %}" 
+                           class="flex-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors text-center">
+                            <i class="fas fa-edit mr-1"></i> Edit
+                        </a>
+                        <a href="{% url 'delete_review' booking.review.id %}" 
+                           class="flex-1 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-sm font-medium transition-colors text-center">
+                            <i class="fas fa-trash mr-1"></i> Delete
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Help & Support Card -->
+            <div class="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl border border-blue-200 p-6">
+                <h3 class="text-lg font-bold text-blue-800 mb-3">Need Help?</h3>
+                <div class="space-y-3">
+                    <a href="#" class="flex items-center text-blue-700 hover:text-blue-900">
+                        <i class="fas fa-question-circle mr-3 text-blue-500"></i>
+                        <span class="text-sm">Booking Questions</span>
+                    </a>
+                    <a href="#" class="flex items-center text-blue-700 hover:text-blue-900">
+                        <i class="fas fa-exclamation-triangle mr-3 text-yellow-500"></i>
+                        <span class="text-sm">Report an Issue</span>
+                    </a>
+                    <a href="#" class="flex items-center text-blue-700 hover:text-blue-900">
+                        <i class="fas fa-headset mr-3 text-green-500"></i>
+                        <span class="text-sm">Contact Support</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Message Modal -->
+<div id="message-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 transition-all duration-300">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-xl font-bold text-gray-800">Send Message</h3>
+            <button type="button" onclick="hideMessageModal()" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        
+        <form id="message-form" action="{% url 'send_message_ajax' %}" method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="receiver_id" 
+                   value="{% if request.user == booking.client %}{{ booking.performer.user.id }}{% else %}{{ booking.client.id }}{% endif %}">
+            
+            <div class="mb-4">
+                <textarea name="content" 
+                          rows="4"
+                          class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-purple-500 focus:ring-4 focus:ring-purple-100 transition-all duration-300 resize-none"
+                          placeholder="Type your message here..." required></textarea>
+            </div>
+            
+            <div class="flex gap-3">
+                <button type="button" 
+                        onclick="hideMessageModal()"
+                        class="flex-1 px-4 py-3 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-all duration-300 font-medium">
+                    Cancel
+                </button>
+                <button type="submit" 
+                        id="send-message-btn"
+                        class="flex-1 px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-xl hover:shadow-xl transition-all duration-300 font-bold">
+                    Send Message
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Dismiss messages
+    document.querySelectorAll('.dismiss-message').forEach(button => {
+        button.addEventListener('click', function() {
+            this.closest('div').remove();
+        });
+    });
+    
+    // Message form handling
+    const messageForm = document.getElementById('message-form');
+    const sendMessageBtn = document.getElementById('send-message-btn');
+    
+    if (messageForm) {
+        messageForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const receiverId = formData.get('receiver_id');
+            const content = formData.get('content');
+            
+            if (!content.trim()) {
+                alert('Please enter a message');
+                return;
+            }
+            
+            // Disable button and show loading
+            sendMessageBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
+            sendMessageBtn.disabled = true;
+            
+            try {
+                const response = await fetch('{% url "send_message_ajax" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({
+                        receiver_id: receiverId,
+                        content: content
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    hideMessageModal();
+                    showNotification('Message sent successfully!', 'success');
+                    messageForm.reset();
+                } else {
+                    throw new Error(data.error || 'Failed to send message');
+                }
+            } catch (error) {
+                console.error('Error sending message:', error);
+                showNotification('Failed to send message: ' + error.message, 'error');
+            } finally {
+                // Reset button
+                sendMessageBtn.innerHTML = 'Send Message';
+                sendMessageBtn.disabled = false;
+            }
+        });
+    }
+});
+
+// Modal functions
+function showMessageModal() {
+    const modal = document.getElementById('message-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+}
+
+function hideMessageModal() {
+    const modal = document.getElementById('message-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+    document.getElementById('message-form').reset();
+}
+
+// Close modal when clicking outside
+document.getElementById('message-modal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideMessageModal();
+    }
+});
+
+// Close modal with Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('message-modal');
+        if (!modal.classList.contains('hidden')) {
+            hideMessageModal();
+        }
+    }
+});
+
+// Utility functions
+function printBooking() {
+    window.print();
+}
+
+function shareBooking() {
+    if (navigator.share) {
+        navigator.share({
+            title: 'Booking Details #{{ booking.id }}',
+            text: 'Check out my booking details on KenyaCompanions',
+            url: window.location.href
+        });
+    } else {
+        // Fallback for browsers that don't support Web Share API
+        navigator.clipboard.writeText(window.location.href).then(() => {
+            showNotification('Link copied to clipboard!', 'success');
+        });
+    }
+}
+
+function showNotification(message, type = 'info') {
+    const existingNotification = document.querySelector('.custom-notification');
+    if (existingNotification) existingNotification.remove();
+    
+    const notification = document.createElement('div');
+    notification.className = `custom-notification fixed top-6 right-6 z-50 px-6 py-4 rounded-xl shadow-2xl transform transition-all duration-300 translate-x-full opacity-0 backdrop-blur-sm ${
+        type === 'error' ? 'bg-gradient-to-r from-red-500/90 to-rose-500/90 text-white' :
+        type === 'success' ? 'bg-gradient-to-r from-green-500/90 to-emerald-500/90 text-white' :
+        'bg-gradient-to-r from-blue-500/90 to-cyan-500/90 text-white'
+    }`;
+    
+    notification.innerHTML = `
+        <div class="flex items-center">
+            <i class="fas fa-${type === 'error' ? 'exclamation-triangle' : type === 'success' ? 'check-circle' : 'info-circle'} mr-3 text-xl"></i>
+            <span class="font-medium">${message}</span>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.classList.remove('translate-x-full', 'opacity-0');
+        notification.classList.add('translate-x-0', 'opacity-100');
+    }, 10);
+    
+    setTimeout(() => {
+        notification.classList.remove('translate-x-0', 'opacity-100');
+        notification.classList.add('translate-x-full', 'opacity-0');
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    }, 5000);
+}
+</script>
+
+<style>
+/* Custom styles */
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    
+    .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+    
+    .bg-gradient-to-r {
+        background: white !important;
+        color: black !important;
+    }
+    
+    .border {
+        border: 1px solid #ddd !important;
+    }
+    
+    .shadow-xl, .shadow-lg, .shadow-md {
+        box-shadow: none !important;
+    }
+}
+
+/* Custom animations */
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.custom-notification {
+    animation: slideIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+/* Status color animations */
+.status-pending {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+}
+</style>
+{% endblock %}

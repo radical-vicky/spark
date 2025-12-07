@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}My Bookings - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- Header -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">My Bookings</h1>
+                <p class="text-gray-600 mt-2">Manage your bookings and requests</p>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <div class="text-2xl font-bold text-purple-600">{{ client_bookings.count|add:performer_bookings.count }}</div>
+                    <div class="text-sm text-gray-600">Total Bookings</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Tabs -->
+    <div class="mb-8">
+        <div class="flex border-b border-gray-200">
+            <button class="tab-btn px-6 py-3 border-b-2 border-purple-600 text-purple-600 font-medium"
+                    data-tab="all">
+                All Bookings
+            </button>
+            <button class="tab-btn px-6 py-3 text-gray-600 hover:text-gray-900 font-medium"
+                    data-tab="as-client">
+                As Client ({{ client_bookings.count }})
+            </button>
+            <button class="tab-btn px-6 py-3 text-gray-600 hover:text-gray-900 font-medium"
+                    data-tab="as-performer">
+                As Performer ({{ performer_bookings.count }})
+            </button>
+        </div>
+    </div>
+    
+    <!-- All Bookings Tab -->
+    <div id="all" class="tab-content">
+        {% if client_bookings or performer_bookings %}
+        <div class="space-y-6">
+            {% for booking in client_bookings %}
+            {% include 'coreapp/components/booking_card.html' with booking=booking user=user %}
+            {% endfor %}
+            
+            {% for booking in performer_bookings %}
+            {% include 'coreapp/components/booking_card.html' with booking=booking user=user %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-calendar text-3xl text-gray-400"></i>
+            </div>
+            <p class="text-gray-500 font-medium">No bookings yet</p>
+            <p class="text-sm text-gray-400 mt-2">Your bookings will appear here</p>
+            <a href="{% url 'performer_list' %}" 
+               class="mt-6 inline-block px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-xl hover:shadow-xl transition-all duration-300 font-bold">
+                <i class="fas fa-search mr-2"></i>
+                Find Performers
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- As Client Tab -->
+    <div id="as-client" class="tab-content hidden">
+        {% if client_bookings %}
+        <div class="space-y-6">
+            {% for booking in client_bookings %}
+            {% include 'coreapp/components/booking_card.html' with booking=booking user=user %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-calendar text-3xl text-gray-400"></i>
+            </div>
+            <p class="text-gray-500 font-medium">No bookings as client</p>
+            <p class="text-sm text-gray-400 mt-2">Bookings you make will appear here</p>
+            <a href="{% url 'performer_list' %}" 
+               class="mt-6 inline-block px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-xl hover:shadow-xl transition-all duration-300 font-bold">
+                <i class="fas fa-search mr-2"></i>
+                Find Performers
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- As Performer Tab -->
+    <div id="as-performer" class="tab-content hidden">
+        {% if performer_bookings %}
+        <div class="space-y-6">
+            {% for booking in performer_bookings %}
+            {% include 'coreapp/components/booking_card.html' with booking=booking user=user %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                <i class="fas fa-calendar text-3xl text-gray-400"></i>
+            </div>
+            <p class="text-gray-500 font-medium">No bookings as performer</p>
+            <p class="text-sm text-gray-400 mt-2">Bookings you receive will appear here</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Tab functionality
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const tabId = this.dataset.tab;
+            
+            // Update active tab button
+            tabBtns.forEach(b => {
+                b.classList.remove('border-b-2', 'border-purple-600', 'text-purple-600');
+                b.classList.add('text-gray-600');
+            });
+            this.classList.add('border-b-2', 'border-purple-600', 'text-purple-600');
+            this.classList.remove('text-gray-600');
+            
+            // Show active tab content
+            tabContents.forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(tabId).classList.remove('hidden');
+        });
+    });
+});
+</script>
+{% endblock %}

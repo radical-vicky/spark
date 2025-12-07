@@ -1,0 +1,719 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ performer.user.get_full_name|default:performer.user.username }} | KenyaCompanions{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .tab-active {
+        border-bottom: 3px solid #8B5CF6;
+        color: #8B5CF6;
+        font-weight: 600;
+    }
+    .image-gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 10px;
+    }
+    .service-tag {
+        transition: all 0.3s ease;
+    }
+    .service-tag:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Profile Header -->
+<div class="profile-header text-white">
+    <div class="container mx-auto px-4 py-12">
+        <div class="flex flex-col md:flex-row items-start md:items-center gap-8">
+            <!-- Profile Image -->
+            <div class="relative">
+                {% if performer.profile_image %}
+                <img src="{{ performer.profile_image.url }}" 
+                     alt="{{ performer.user.username }}" 
+                     class="w-48 h-48 rounded-full border-4 border-white shadow-xl">
+                {% else %}
+                <div class="w-48 h-48 rounded-full border-4 border-white shadow-xl bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                    <i class="fas fa-user text-white text-6xl"></i>
+                </div>
+                {% endif %}
+                
+                <!-- Online Status -->
+                {% if performer.is_live %}
+                <div class="absolute bottom-4 right-4">
+                    <span class="live-pulse bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                        <i class="fas fa-circle mr-1"></i> LIVE NOW
+                    </span>
+                </div>
+                {% endif %}
+                
+                <!-- Verification Badge -->
+                {% if performer.is_verified %}
+                <div class="absolute top-4 right-4 bg-blue-500 text-white p-3 rounded-full">
+                    <i class="fas fa-check"></i>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Profile Info -->
+            <div class="flex-1">
+                <div class="flex flex-wrap items-center gap-4 mb-4">
+                    <h1 class="text-3xl font-bold">{{ performer.user.get_full_name|default:performer.user.username }}</h1>
+                    
+                    {% if performer.is_vip %}
+                    <span class="bg-gradient-to-r from-yellow-400 to-orange-400 text-black px-4 py-1 rounded-full font-bold">
+                        <i class="fas fa-crown mr-1"></i> VIP
+                    </span>
+                    {% endif %}
+                    
+                    <span class="bg-black bg-opacity-30 px-4 py-1 rounded-full text-lg font-bold">
+                        {{ performer.age }}
+                    </span>
+                    
+                    <span class="bg-white text-purple-600 px-4 py-1 rounded-full font-medium">
+                        {{ performer.get_gender_display }}
+                    </span>
+                </div>
+                
+                <div class="flex items-center text-white text-opacity-90 mb-6">
+                    <i class="fas fa-map-marker-alt mr-2"></i>
+                    <span>
+                        {% if performer.town %}{{ performer.town.name }}, {% endif %}
+                        {% if performer.county %}{{ performer.county.name }}{% endif %}
+                        {% if performer.specific_location %} • {{ performer.specific_location }}{% endif %}
+                    </span>
+                </div>
+                
+                <!-- Rating -->
+                <div class="flex items-center mb-6">
+                    <div class="flex text-yellow-400 mr-3">
+                        {% for i in "12345"|make_list %}
+                            <i class="fas fa-star{% if forloop.counter > 4 %}-half-alt{% endif %} text-xl"></i>
+                        {% endfor %}
+                    </div>
+                    <span class="text-xl font-bold mr-2">4.8</span>
+                    <span class="text-white text-opacity-80">(124 reviews)</span>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap gap-4">
+                    {% if performer.is_live %}
+                    <a href="{% url 'live_stream' live_streams.first.id %}" 
+                       class="px-6 py-3 bg-red-600 text-white rounded-lg font-bold hover:bg-red-700 transition">
+                        <i class="fas fa-broadcast-tower mr-2"></i> Join Live Stream
+                    </a>
+                    {% endif %}
+                    
+                    <button onclick="openBookingModal()" 
+                            class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-calendar-plus mr-2"></i> Book Appointment
+                    </button>
+                    
+                    <a href="{% url 'send_message' performer.user.username %}" 
+                       class="px-6 py-3 bg-white text-purple-600 rounded-lg font-bold hover:bg-gray-100 transition">
+                        <i class="fas fa-envelope mr-2"></i> Send Message
+                    </a>
+                    
+                    <button class="p-3 bg-white text-gray-600 rounded-lg hover:bg-gray-100 transition">
+                        <i class="far fa-heart text-xl"></i>
+                    </button>
+                    
+                    <button class="p-3 bg-white text-gray-600 rounded-lg hover:bg-gray-100 transition">
+                        <i class="fas fa-share-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs Navigation -->
+<div class="bg-white border-b">
+    <div class="container mx-auto px-4">
+        <div class="flex overflow-x-auto">
+            <a href="#about" 
+               class="tab-active px-6 py-4 font-medium whitespace-nowrap scroll-smooth">
+                <i class="fas fa-user mr-2"></i> About
+            </a>
+            <a href="#services" 
+               class="px-6 py-4 font-medium text-gray-600 hover:text-purple-600 whitespace-nowrap scroll-smooth">
+                <i class="fas fa-concierge-bell mr-2"></i> Services & Rates
+            </a>
+            <a href="#gallery" 
+               class="px-6 py-4 font-medium text-gray-600 hover:text-purple-600 whitespace-nowrap scroll-smooth">
+                <i class="fas fa-images mr-2"></i> Gallery
+            </a>
+            <a href="#reviews" 
+               class="px-6 py-4 font-medium text-gray-600 hover:text-purple-600 whitespace-nowrap scroll-smooth">
+                <i class="fas fa-star mr-2"></i> Reviews (124)
+            </a>
+            <a href="#availability" 
+               class="px-6 py-4 font-medium text-gray-600 hover:text-purple-600 whitespace-nowrap scroll-smooth">
+                <i class="fas fa-calendar-alt mr-2"></i> Availability
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col lg:flex-row gap-8">
+        <!-- Main Content -->
+        <div class="lg:w-2/3">
+            <!-- About Section -->
+            <section id="about" class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-bold mb-6">About {{ performer.user.get_full_name|default:performer.user.username }}</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <!-- Basic Info -->
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-gray-700">Basic Information</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center">
+                                <div class="w-8 text-gray-500">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm text-gray-500">Gender</div>
+                                    <div class="font-medium">{{ performer.get_gender_display }}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <div class="w-8 text-gray-500">
+                                    <i class="fas fa-birthday-cake"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm text-gray-500">Age</div>
+                                    <div class="font-medium">{{ performer.age }} years old</div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <div class="w-8 text-gray-500">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm text-gray-500">Location</div>
+                                    <div class="font-medium">
+                                        {% if performer.town %}{{ performer.town.name }}, {% endif %}
+                                        {{ performer.county.name|default:"Kenya" }}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <div class="w-8 text-gray-500">
+                                    <i class="fas fa-phone"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm text-gray-500">Contact</div>
+                                    <div class="font-medium">{{ performer.phone_number }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Statistics -->
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-gray-700">Statistics</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm text-gray-600">Response Rate</span>
+                                    <span class="text-sm font-bold text-green-600">98%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-green-500 h-2 rounded-full" style="width: 98%"></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm text-gray-600">On Time Arrival</span>
+                                    <span class="text-sm font-bold text-green-600">96%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-green-500 h-2 rounded-full" style="width: 96%"></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm text-gray-600">Client Satisfaction</span>
+                                    <span class="text-sm font-bold text-green-600">4.8/5</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-yellow-500 h-2 rounded-full" style="width: 96%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Bio -->
+                <div>
+                    <h3 class="font-bold text-lg mb-4 text-gray-700">Bio</h3>
+                    <div class="bg-gray-50 rounded-lg p-6">
+                        {% if performer.bio %}
+                            <p class="text-gray-700 leading-relaxed">{{ performer.bio|linebreaks }}</p>
+                        {% else %}
+                            <p class="text-gray-500 italic">No bio provided</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Services Section -->
+            <section id="services" class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-bold mb-6">Services & Rates</h2>
+                
+                <div class="mb-8">
+                    <h3 class="font-bold text-lg mb-4 text-gray-700">Hourly Rates</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="border border-gray-200 rounded-lg p-6 text-center hover:border-purple-500 transition">
+                            <div class="text-3xl font-bold text-purple-600 mb-2">Ksh 3,000</div>
+                            <div class="font-medium mb-2">1 Hour</div>
+                            <div class="text-sm text-gray-600">Basic companionship</div>
+                        </div>
+                        
+                        <div class="border-2 border-purple-500 rounded-lg p-6 text-center bg-purple-50">
+                            <div class="text-3xl font-bold text-purple-600 mb-2">Ksh 5,000</div>
+                            <div class="font-medium mb-2">2 Hours</div>
+                            <div class="text-sm text-gray-600">Most popular</div>
+                            <div class="mt-2 text-xs text-green-600">Save 17%</div>
+                        </div>
+                        
+                        <div class="border border-gray-200 rounded-lg p-6 text-center hover:border-purple-500 transition">
+                            <div class="text-3xl font-bold text-purple-600 mb-2">Ksh 10,000</div>
+                            <div class="font-medium mb-2">5 Hours</div>
+                            <div class="text-sm text-gray-600">Extended date</div>
+                            <div class="mt-2 text-xs text-green-600">Save 33%</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="font-bold text-lg mb-4 text-gray-700">Available Services</h3>
+                    <div class="flex flex-wrap gap-3">
+                        {% for service in performer.services %}
+                        <span class="service-tag bg-gradient-to-r from-purple-100 to-pink-100 text-purple-600 px-4 py-2 rounded-full font-medium">
+                            <i class="fas fa-check-circle mr-2"></i>{{ service }}
+                        </span>
+                        {% empty %}
+                        <p class="text-gray-500">No specific services listed</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Gallery Section -->
+            <section id="gallery" class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-bold mb-6">Gallery</h2>
+                
+                <div class="image-gallery">
+                    {% for i in "123456"|make_list %}
+                    <div class="relative overflow-hidden rounded-lg cursor-pointer hover:opacity-90 transition">
+                        <div class="w-full h-48 bg-gradient-to-r from-purple-300 to-pink-300"></div>
+                        <div class="absolute inset-0 bg-black bg-opacity-0 hover:bg-opacity-20 transition"></div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="mt-6 text-center">
+                    <button class="px-6 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-medium hover:bg-purple-50 transition">
+                        <i class="fas fa-images mr-2"></i> View All Photos (12)
+                    </button>
+                </div>
+            </section>
+            
+            <!-- Reviews Section -->
+            <section id="reviews" class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">Reviews</h2>
+                    <button class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                        <i class="fas fa-plus mr-2"></i> Write Review
+                    </button>
+                </div>
+                
+                <!-- Overall Rating -->
+                <div class="flex items-center mb-8 p-6 bg-gray-50 rounded-lg">
+                    <div class="text-center mr-8">
+                        <div class="text-5xl font-bold text-purple-600">4.8</div>
+                        <div class="flex text-yellow-400 text-xl mt-2">
+                            {% for i in "12345"|make_list %}
+                                <i class="fas fa-star"></i>
+                            {% endfor %}
+                        </div>
+                        <div class="text-gray-600 mt-2">124 reviews</div>
+                    </div>
+                    
+                    <div class="flex-1">
+                        {% for i in "54321"|make_list %}
+                        <div class="flex items-center mb-2">
+                            <span class="w-10 text-gray-600">{{ i }}★</span>
+                            <div class="flex-1 mx-4 bg-gray-200 rounded-full h-2">
+                                <div class="bg-yellow-400 h-2 rounded-full" 
+                                     style="width: {% if i == '5' %}80{% elif i == '4' %}15{% elif i == '3' %}3{% elif i == '2' %}1{% else %}1{% endif %}%"></div>
+                            </div>
+                            <span class="w-10 text-right text-gray-600">
+                                {% if i == '5' %}100{% elif i == '4' %}19{% elif i == '3' %}4{% elif i == '2' %}1{% else %}0{% endif %}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <!-- Review List -->
+                <div class="space-y-6">
+                    {% for i in "123"|make_list %}
+                    <div class="border-b pb-6 last:border-0">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 mr-3"></div>
+                                <div>
+                                    <div class="font-bold">John D.</div>
+                                    <div class="text-sm text-gray-600">2 weeks ago</div>
+                                </div>
+                            </div>
+                            <div class="flex text-yellow-400">
+                                {% for j in "12345"|make_list %}
+                                    <i class="fas fa-star"></i>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <p class="text-gray-700">Amazing experience! {{ performer.user.get_full_name|default:performer.user.username }} was professional, punctual, and made me feel very comfortable throughout our date. Highly recommend!</p>
+                        <div class="flex mt-3 space-x-4">
+                            <button class="text-gray-500 hover:text-purple-600 transition">
+                                <i class="fas fa-thumbs-up mr-1"></i> Helpful (12)
+                            </button>
+                            <button class="text-gray-500 hover:text-purple-600 transition">
+                                <i class="fas fa-flag mr-1"></i> Report
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="mt-6 text-center">
+                    <a href="{% url 'performer_reviews' performer.user.username %}" 
+                       class="px-6 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-medium hover:bg-purple-50 transition">
+                        View All 124 Reviews
+                    </a>
+                </div>
+            </section>
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="lg:w-1/3">
+            <!-- Booking Widget -->
+            <div class="bg-white rounded-xl shadow-lg p-6 sticky top-24 mb-6">
+                <h3 class="font-bold text-xl mb-6">Book an Appointment</h3>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Date</label>
+                        <input type="date" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Duration</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button class="py-3 border border-gray-300 rounded-lg hover:border-purple-500 hover:bg-purple-50 transition">1 hr</button>
+                            <button class="py-3 border-2 border-purple-500 bg-purple-50 rounded-lg">2 hrs</button>
+                            <button class="py-3 border border-gray-300 rounded-lg hover:border-purple-500 hover:bg-purple-50 transition">3 hrs</button>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Time</label>
+                        <select class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option>2:00 PM</option>
+                            <option>3:00 PM</option>
+                            <option>4:00 PM</option>
+                            <option>5:00 PM</option>
+                            <option>6:00 PM</option>
+                            <option>7:00 PM</option>
+                            <option>8:00 PM</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Location</label>
+                        <input type="text" placeholder="Enter meeting location" 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Special Requests</label>
+                        <textarea rows="3" placeholder="Any special requests..." 
+                                  class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+                    </div>
+                    
+                    <div class="pt-4 border-t">
+                        <div class="flex justify-between mb-2">
+                            <span class="text-gray-600">Hourly Rate</span>
+                            <span class="font-bold">Ksh 5,000</span>
+                        </div>
+                        <div class="flex justify-between mb-2">
+                            <span class="text-gray-600">Duration (2 hrs)</span>
+                            <span class="font-bold">Ksh 10,000</span>
+                        </div>
+                        <div class="flex justify-between text-lg font-bold mt-3 pt-3 border-t">
+                            <span>Total</span>
+                            <span class="text-purple-600">Ksh 10,000</span>
+                        </div>
+                    </div>
+                    
+                    <button onclick="openBookingModal()" 
+                            class="w-full mt-6 py-4 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-lock mr-2"></i> Book Now Securely
+                    </button>
+                    
+                    <p class="text-xs text-gray-500 text-center mt-4">
+                        <i class="fas fa-shield-alt mr-1"></i>
+                        100% Secure Payment • 24/7 Customer Support
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Live Stream -->
+            {% if live_streams %}
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-lg">Live Stream</h3>
+                    <span class="live-pulse bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">
+                        <i class="fas fa-circle mr-1"></i> LIVE
+                    </span>
+                </div>
+                
+                {% for stream in live_streams|slice:":1" %}
+                <a href="{% url 'live_stream' stream.id %}" class="block mb-4">
+                    <div class="relative rounded-lg overflow-hidden">
+                        {% if stream.thumbnail %}
+                        <img src="{{ stream.thumbnail.url }}" alt="{{ stream.title }}" class="w-full h-40 object-cover">
+                        {% else %}
+                        <div class="w-full h-40 bg-gradient-to-r from-purple-400 to-pink-400"></div>
+                        {% endif %}
+                        <div class="absolute inset-0 bg-black bg-opacity-40"></div>
+                        <div class="absolute bottom-4 left-4 text-white">
+                            <div class="font-bold">{{ stream.title|truncatechars:30 }}</div>
+                            <div class="text-sm opacity-90">{{ stream.viewer_count }} viewers</div>
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+                
+                <button class="w-full py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition">
+                    <i class="fas fa-play mr-2"></i> Join Stream
+                </button>
+            </div>
+            {% endif %}
+            
+            <!-- Safety Tips -->
+            <div class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl p-6">
+                <h3 class="font-bold text-lg mb-4 flex items-center">
+                    <i class="fas fa-shield-alt text-blue-500 mr-2"></i>
+                    Safety Tips
+                </h3>
+                <ul class="space-y-3 text-sm text-gray-700">
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Meet in public places first</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Inform a friend about your plans</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Verify identity before meeting</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Use platform's secure messaging</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Trust your instincts</span>
+                    </li>
+                </ul>
+                <a href="{% url 'safety_guidelines' %}" class="inline-block mt-4 text-blue-600 hover:text-blue-700 text-sm font-medium">
+                    <i class="fas fa-external-link-alt mr-1"></i> Read full safety guidelines
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Modal -->
+<div id="booking-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">Confirm Booking</h3>
+                    <button onclick="closeBookingModal()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <form method="post" action="{% url 'create_booking' performer.id %}">
+                    {% csrf_token %}
+                    
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                                <input type="date" name="booking_date" required 
+                                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Time</label>
+                                <select name="booking_time" required 
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                    <option value="14:00">2:00 PM</option>
+                                    <option value="15:00">3:00 PM</option>
+                                    <option value="16:00">4:00 PM</option>
+                                    <option value="17:00">5:00 PM</option>
+                                    <option value="18:00">6:00 PM</option>
+                                    <option value="19:00">7:00 PM</option>
+                                    <option value="20:00">8:00 PM</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Duration</label>
+                            <div class="grid grid-cols-4 gap-3">
+                                
+{% for duration in durations.split|default_if_none:"" %}
+
+                                <label class="relative">
+                                    <input type="radio" name="duration_hours" value="{{ duration }}" 
+                                           class="sr-only peer" {% if duration == "2" %}checked{% endif %}>
+                                    <div class="py-3 border border-gray-300 rounded-lg text-center cursor-pointer peer-checked:border-purple-500 peer-checked:bg-purple-50 transition">
+                                        {{ duration }} hr{{ duration|pluralize }}
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Location</label>
+                            <input type="text" name="location" placeholder="Enter meeting location" required 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Special Requests (Optional)</label>
+                            <textarea name="special_requests" rows="3" placeholder="Any special requests or preferences..." 
+                                      class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-6">
+                            <h4 class="font-bold text-lg mb-4">Booking Summary</h4>
+                            <div class="space-y-3">
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Performer:</span>
+                                    <span class="font-medium">{{ performer.user.get_full_name|default:performer.user.username }}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Hourly Rate:</span>
+                                    <span class="font-medium">Ksh 5,000</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Duration:</span>
+                                    <span class="font-medium">2 hours</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-600">Service Fee:</span>
+                                    <span class="font-medium">Ksh 500</span>
+                                </div>
+                                <div class="border-t pt-3 mt-3">
+                                    <div class="flex justify-between text-lg font-bold">
+                                        <span>Total Amount:</span>
+                                        <span class="text-purple-600">Ksh 10,500</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <input type="checkbox" id="terms" required 
+                                   class="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500">
+                            <label for="terms" class="ml-2 text-sm text-gray-700">
+                                I agree to the <a href="{% url 'terms' %}" class="text-purple-600 hover:underline">Terms of Service</a> and 
+                                <a href="{% url 'privacy' %}" class="text-purple-600 hover:underline">Privacy Policy</a>
+                            </label>
+                        </div>
+                        
+                        <div class="flex gap-4">
+                            <button type="button" onclick="closeBookingModal()" 
+                                    class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition">
+                                Cancel
+                            </button>
+                            <button type="submit" 
+                                    class="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                                <i class="fas fa-lock mr-2"></i> Confirm & Pay
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tab functionality
+    document.querySelectorAll('.scroll-smooth').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const targetId = this.getAttribute('href').substring(1);
+            const targetElement = document.getElementById(targetId);
+            
+            if (targetElement) {
+                // Update active tab
+                document.querySelectorAll('.scroll-smooth').forEach(tab => {
+                    tab.classList.remove('tab-active');
+                    tab.classList.add('text-gray-600', 'hover:text-purple-600');
+                });
+                this.classList.add('tab-active');
+                this.classList.remove('text-gray-600', 'hover:text-purple-600');
+                
+                // Scroll to section
+                targetElement.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+    });
+    
+    // Booking modal functions
+    function openBookingModal() {
+        document.getElementById('booking-modal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+    
+    function closeBookingModal() {
+        document.getElementById('booking-modal').classList.add('hidden');
+        document.body.style.overflow = 'auto';
+    }
+    
+    // Close modal on ESC key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeBookingModal();
+    });
+    
+    // Close modal on outside click
+    document.getElementById('booking-modal').addEventListener('click', function(e) {
+        if (e.target === this) closeBookingModal();
+    });
+</script>
+{% endblock %}

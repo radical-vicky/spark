@@ -1,0 +1,641 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Messages | KenyaCompanions{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message-container {
+        display: grid;
+        grid-template-columns: 350px 1fr;
+        height: calc(100vh - 180px);
+        gap: 0;
+    }
+    
+    @media (max-width: 768px) {
+        .message-container {
+            grid-template-columns: 1fr;
+        }
+        .conversations-sidebar {
+            display: none;
+        }
+        .conversations-sidebar.active {
+            display: block;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 50;
+            background: white;
+        }
+        .chat-area {
+            display: none;
+        }
+        .chat-area.active {
+            display: flex;
+        }
+    }
+    
+    .conversations-sidebar {
+        border-right: 1px solid #e5e7eb;
+        overflow-y: auto;
+    }
+    
+    .chat-area {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+    }
+    
+    .message-bubble {
+        max-width: 70%;
+        word-wrap: break-word;
+        line-height: 1.5;
+    }
+    
+    .message-sent {
+        margin-left: auto;
+        background: linear-gradient(135deg, #8B5CF6, #EC4899);
+        color: white;
+        border-radius: 18px 18px 4px 18px;
+    }
+    
+    .message-received {
+        margin-right: auto;
+        background: #f3f4f6;
+        color: #374151;
+        border-radius: 18px 18px 18px 4px;
+    }
+    
+    .active-conversation {
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.1));
+        border-right: 3px solid #8B5CF6;
+    }
+    
+    .unread-badge {
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+    }
+    
+    .online-indicator {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 2px solid white;
+        position: absolute;
+        bottom: -1px;
+        right: -1px;
+    }
+    
+    .online {
+        background-color: #10B981;
+    }
+    
+    .offline {
+        background-color: #9CA3AF;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Messages Header -->
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-800">Messages</h1>
+            <p class="text-gray-600 mt-2">
+                {% if unread_total > 0 %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800">
+                    <i class="fas fa-envelope mr-1"></i> {{ unread_total }} unread message{{ unread_total|pluralize }}
+                </span>
+                {% else %}
+                Chat with performers and clients
+                {% endif %}
+            </p>
+        </div>
+        
+        <div class="flex items-center space-x-4">
+            <button id="mobile-conversations-toggle" class="md:hidden p-3 bg-gray-100 rounded-lg hover:bg-gray-200">
+                <i class="fas fa-comments"></i>
+            </button>
+            
+            <div class="relative">
+                <input type="text" id="search-conversations" placeholder="Search conversations..." 
+                       class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 w-64">
+                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <a href="{% url 'performer_list' %}" 
+               class="px-6 py-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg transition flex items-center">
+                <i class="fas fa-plus mr-2"></i> New Message
+            </a>
+        </div>
+    </div>
+    
+    <!-- Messages Container -->
+    <div class="message-container bg-white rounded-xl shadow-lg overflow-hidden">
+        <!-- Conversations Sidebar -->
+        <div class="conversations-sidebar {% if not active_user %}active{% endif %}">
+            <!-- Conversations List Header -->
+            <div class="p-4 border-b">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-lg">Conversations</h3>
+                    <span class="text-sm text-gray-500">{{ conversations|length }} total</span>
+                </div>
+                <div class="flex mt-4">
+                    <button class="conversation-filter flex-1 py-2 border-b-2 border-purple-600 text-purple-600 font-medium" data-filter="all">All</button>
+                    <button class="conversation-filter flex-1 py-2 text-gray-500 hover:text-gray-700" data-filter="unread">Unread</button>
+                    <button class="conversation-filter flex-1 py-2 text-gray-500 hover:text-gray-700" data-filter="performers">Performers</button>
+                </div>
+            </div>
+            
+            <!-- Conversations List -->
+            <div class="divide-y" id="conversations-list">
+                {% for conversation in conversations %}
+                <div class="conversation-item p-4 hover:bg-gray-50 cursor-pointer transition {% if active_user and active_user.id == conversation.user.id %}active-conversation{% endif %}" 
+                     data-user-id="{{ conversation.user.id }}"
+                     data-conversation-type="{% if conversation.is_performer %}performer{% else %}client{% endif %}"
+                     data-unread="{{ conversation.unread_count }}">
+                    <div class="flex items-start">
+                        <!-- User Avatar -->
+                        <div class="relative">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white font-bold">
+                                {{ conversation.user.first_name|first|default:conversation.user.username|first|upper }}
+                            </div>
+                            <div class="online-indicator {% if conversation.is_online %}online{% else %}offline{% endif %}"></div>
+                        </div>
+                        
+                        <!-- Conversation Details -->
+                        <div class="ml-4 flex-1">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <div class="font-bold">
+                                        {{ conversation.user.get_full_name|default:conversation.user.username }}
+                                        {% if conversation.is_vip %}
+                                        <span class="ml-2 text-xs px-2 py-0.5 bg-gradient-to-r from-yellow-400 to-orange-400 text-white rounded-full">VIP</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-sm text-gray-600 truncate max-w-[180px]">
+                                        {% if conversation.latest_message %}
+                                            {% if conversation.latest_message.sender == request.user %}
+                                                You: {{ conversation.latest_message.content|truncatechars:30 }}
+                                            {% else %}
+                                                {{ conversation.latest_message.content|truncatechars:30 }}
+                                            {% endif %}
+                                        {% else %}
+                                            Start a conversation...
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    {% if conversation.latest_message %}
+                                    <div class="text-xs text-gray-500" title="{{ conversation.latest_message.created_at }}">
+                                        {{ conversation.latest_message.created_at|timesince }} ago
+                                    </div>
+                                    {% endif %}
+                                    {% if conversation.unread_count > 0 %}
+                                    <div class="mt-1 unread-badge bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center mx-auto">
+                                        {{ conversation.unread_count }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <!-- User Tags -->
+                            <div class="flex items-center mt-2">
+                                {% if conversation.is_performer %}
+                                <span class="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-600">
+                                    <i class="fas fa-star mr-1"></i> Performer
+                                </span>
+                                {% else %}
+                                <span class="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-600">
+                                    <i class="fas fa-user mr-1"></i> Client
+                                </span>
+                                {% endif %}
+                                
+                                {% if conversation.is_verified %}
+                                <span class="ml-2 text-xs px-2 py-1 rounded-full bg-green-100 text-green-600">
+                                    <i class="fas fa-check mr-1"></i> Verified
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-8 text-center">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                        <i class="fas fa-comments text-gray-400 text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-600 mb-2">No conversations yet</h3>
+                    <p class="text-gray-500 mb-4">Start chatting with performers or clients</p>
+                    <a href="{% url 'performer_list' %}" class="inline-block px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                        Browse Performers
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <!-- Chat Area -->
+        <div class="chat-area {% if active_user %}active{% endif %}" id="chat-area">
+            {% if active_user %}
+            <!-- Chat Header -->
+            <div class="p-6 border-b">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <button id="back-to-conversations" class="mr-4 md:hidden text-gray-600 hover:text-purple-600">
+                            <i class="fas fa-arrow-left"></i>
+                        </button>
+                        
+                        <div class="relative">
+                            <div class="w-12 h-12 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white font-bold">
+                                {{ active_user.first_name|first|default:active_user.username|first|upper }}
+                            </div>
+                            <div class="online-indicator {% if active_user.performer_profile.is_live %}online{% else %}offline{% endif %}"></div>
+                        </div>
+                        
+                        <div class="ml-4">
+                            <div class="font-bold text-lg flex items-center">
+                                {{ active_user.get_full_name|default:active_user.username }}
+                                {% if active_user.performer_profile and active_user.performer_profile.is_vip %}
+                                    <span class="ml-2 text-xs px-2 py-0.5 bg-gradient-to-r from-yellow-400 to-orange-400 text-white rounded-full">VIP</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                {% if active_user.performer_profile and active_user.performer_profile.is_live %}
+                                <span class="text-green-600">●</span> Online
+                                {% else %}
+                                <span class="text-gray-500">●</span> Offline
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <!-- View Profile Button -->
+                        {% if active_user.performer_profile %}
+                        <a href="{% url 'performer_detail' active_user.username %}" 
+                           class="p-3 text-gray-600 hover:text-purple-600 hover:bg-gray-100 rounded-full transition"
+                           title="View Profile">
+                            <i class="fas fa-user"></i>
+                        </a>
+                        {% endif %}
+                        
+                        <!-- Menu -->
+                        <div class="relative">
+                            <button id="chat-menu-button" class="p-3 text-gray-600 hover:text-purple-600 hover:bg-gray-100 rounded-full transition">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <div id="chat-menu" class="absolute right-0 mt-2 w-48 bg-white shadow-xl rounded-lg p-2 hidden z-10">
+                                <a href="{% url 'send_message' active_user.username %}" 
+                                   class="block w-full text-left px-4 py-2 hover:bg-gray-100 rounded">
+                                    <i class="fas fa-paper-plane mr-2"></i> New Message
+                                </a>
+                                <button class="block w-full text-left px-4 py-2 hover:bg-gray-100 rounded text-red-600" onclick="reportUser()">
+                                    <i class="fas fa-flag mr-2"></i> Report User
+                                </button>
+                                <button class="block w-full text-left px-4 py-2 hover:bg-gray-100 rounded text-red-600" onclick="blockUser()">
+                                    <i class="fas fa-ban mr-2"></i> Block User
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Chat Messages -->
+            <div class="chat-messages custom-scrollbar" id="chat-messages">
+                <div id="messages-container">
+                    {% for message in active_messages %}
+                        {% ifchanged message.created_at.date %}
+                        <div class="text-center my-8">
+                            <span class="bg-gray-100 text-gray-600 px-4 py-1 rounded-full text-sm">
+                                {% if message.created_at.date == today %}
+                                    Today
+                                {% elif message.created_at.date == yesterday %}
+                                    Yesterday
+                                {% else %}
+                                    {{ message.created_at|date:"F j, Y" }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        {% endifchanged %}
+                        
+                        {% if message.sender == request.user %}
+                        <!-- Sent Message -->
+                        <div class="flex items-start justify-end space-x-3 mb-4">
+                            <div>
+                                <div class="message-bubble message-sent p-4">
+                                    {{ message.content }}
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1 mr-2 text-right">
+                                    {{ message.created_at|time:"g:i A" }} {{ message.is_read|yesno:"✓✓,✓" }}
+                                </div>
+                            </div>
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 flex items-center justify-center text-white text-xs font-bold">
+                                {{ request.user.first_name|first|default:request.user.username|first|upper }}
+                            </div>
+                        </div>
+                        {% else %}
+                        <!-- Received Message -->
+                        <div class="flex items-start space-x-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-xs font-bold">
+                                {{ active_user.first_name|first|default:active_user.username|first|upper }}
+                            </div>
+                            <div>
+                                <div class="message-bubble message-received p-4">
+                                    {{ message.content }}
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1 ml-2">
+                                    {{ message.created_at|time:"g:i A" }}
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% empty %}
+                    <div class="text-center py-12">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-purple-100 flex items-center justify-center">
+                            <i class="fas fa-comment text-purple-600 text-2xl"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-gray-600 mb-2">No messages yet</h3>
+                        <p class="text-gray-500">Send a message to start the conversation</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- Chat Input -->
+            <div class="p-6 border-t">
+                <form method="post" action="{% url 'send_message_ajax' %}" id="message-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="receiver_id" value="{{ active_user.id }}">
+                    <div class="flex space-x-4">
+                        <div class="flex-1 bg-gray-100 rounded-xl">
+                            <div class="p-3">
+                                <div class="flex items-center space-x-4">
+                                    <button type="button" class="text-gray-500 hover:text-purple-600" title="Emoji">
+                                        <i class="fas fa-smile"></i>
+                                    </button>
+                                    <textarea id="message-input" 
+                                              name="content"
+                                              placeholder="Type your message..." 
+                                              rows="1"
+                                              class="flex-1 bg-transparent border-none outline-none resize-none max-h-32"
+                                              required></textarea>
+                                    <button type="button" class="text-gray-500 hover:text-purple-600" title="Attach file">
+                                        <i class="fas fa-paperclip"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" 
+                                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-xl font-bold hover:shadow-lg transition">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Quick Actions -->
+                <div class="flex items-center justify-between mt-4">
+                    <div class="flex items-center space-x-3 text-sm">
+                        {% if active_user.performer_profile %}
+                        <a href="{% url 'create_booking' active_user.performer_profile.id %}" 
+                           class="flex items-center text-purple-600 hover:text-purple-700">
+                            <i class="fas fa-calendar-plus mr-1"></i>
+                            <span>Book Appointment</span>
+                        </a>
+                        <button class="flex items-center text-gray-600 hover:text-purple-600" onclick="sendTip()">
+                            <i class="fas fa-money-bill-wave mr-1"></i>
+                            <span>Send Tip</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="text-xs text-gray-500">
+                        <i class="fas fa-lock mr-1"></i>
+                        Messages are private
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <!-- No Conversation Selected -->
+            <div class="h-full flex flex-col items-center justify-center p-8">
+                <div class="w-24 h-24 mb-6 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center">
+                    <i class="fas fa-comments text-purple-400 text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Select a Conversation</h2>
+                <p class="text-gray-600 text-center max-w-md mb-8">
+                    {% if conversations %}
+                    Choose a conversation from the list to start chatting.
+                    {% else %}
+                    You don't have any conversations yet. Start by browsing performers or connecting with clients.
+                    {% endif %}
+                </p>
+                <div class="flex gap-4">
+                    <a href="{% url 'performer_list' %}" 
+                       class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg transition">
+                        Browse Performers
+                    </a>
+                    <button onclick="document.querySelector('.conversations-sidebar').classList.add('active')" 
+                            class="px-6 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-medium hover:bg-purple-50 transition md:hidden">
+                        Show Conversations
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Mobile conversations toggle
+    document.getElementById('mobile-conversations-toggle')?.addEventListener('click', function() {
+        document.querySelector('.conversations-sidebar').classList.add('active');
+        document.querySelector('.chat-area').classList.remove('active');
+    });
+    
+    document.getElementById('back-to-conversations')?.addEventListener('click', function() {
+        document.querySelector('.conversations-sidebar').classList.add('active');
+        document.querySelector('.chat-area').classList.remove('active');
+    });
+    
+    // Click on conversation item
+    document.querySelectorAll('.conversation-item').forEach(item => {
+        item.addEventListener('click', function() {
+            const userId = this.dataset.userId;
+            
+            if (window.innerWidth < 768) {
+                document.querySelector('.conversations-sidebar').classList.remove('active');
+                document.querySelector('.chat-area').classList.add('active');
+            }
+            
+            // Update URL and reload page
+            window.location.href = `/messages/?user=${userId}`;
+        });
+    });
+    
+    // Chat menu toggle
+    document.getElementById('chat-menu-button')?.addEventListener('click', function() {
+        document.getElementById('chat-menu')?.classList.toggle('hidden');
+    });
+    
+    // Close chat menu when clicking outside
+    document.addEventListener('click', function(event) {
+        const menu = document.getElementById('chat-menu');
+        const button = document.getElementById('chat-menu-button');
+        
+        if (menu && button && !menu.contains(event.target) && !button.contains(event.target)) {
+            menu.classList.add('hidden');
+        }
+    });
+    
+    // Auto-resize textarea
+    const textarea = document.getElementById('message-input');
+    if (textarea) {
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+    }
+    
+    // Form submission
+    const form = document.getElementById('message-form');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const button = this.querySelector('button[type="submit"]');
+            const originalText = button.innerHTML;
+            
+            // Disable button
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            
+            fetch(this.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Reload page to show new message
+                    window.location.reload();
+                } else {
+                    alert('Failed to send message: ' + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to send message. Please try again.');
+            })
+            .finally(() => {
+                // Re-enable button
+                button.disabled = false;
+                button.innerHTML = originalText;
+            });
+        });
+    }
+    
+    // Search conversations
+    const searchInput = document.getElementById('search-conversations');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            document.querySelectorAll('.conversation-item').forEach(item => {
+                const userName = item.querySelector('.font-bold').textContent.toLowerCase();
+                const lastMessage = item.querySelector('.text-sm.text-gray-600').textContent.toLowerCase();
+                
+                if (userName.includes(searchTerm) || lastMessage.includes(searchTerm)) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    }
+    
+    // Filter conversations
+    document.querySelectorAll('.conversation-filter').forEach(button => {
+        button.addEventListener('click', function() {
+            // Update active filter button
+            document.querySelectorAll('.conversation-filter').forEach(btn => {
+                btn.classList.remove('border-b-2', 'border-purple-600', 'text-purple-600');
+                btn.classList.add('text-gray-500');
+            });
+            this.classList.add('border-b-2', 'border-purple-600', 'text-purple-600');
+            this.classList.remove('text-gray-500');
+            
+            const filter = this.dataset.filter;
+            filterConversations(filter);
+        });
+    });
+    
+    function filterConversations(filter) {
+        document.querySelectorAll('.conversation-item').forEach(item => {
+            switch(filter) {
+                case 'all':
+                    item.style.display = 'block';
+                    break;
+                case 'unread':
+                    if (parseInt(item.dataset.unread) > 0) {
+                        item.style.display = 'block';
+                    } else {
+                        item.style.display = 'none';
+                    }
+                    break;
+                case 'performers':
+                    if (item.dataset.conversationType === 'performer') {
+                        item.style.display = 'block';
+                    } else {
+                        item.style.display = 'none';
+                    }
+                    break;
+            }
+        });
+    }
+    
+    // Auto-scroll to bottom
+    window.addEventListener('load', function() {
+        const messagesContainer = document.getElementById('chat-messages');
+        if (messagesContainer) {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+    });
+    
+    function reportUser() {
+        if (confirm('Are you sure you want to report this user?')) {
+            alert('Report submitted. Our team will review it shortly.');
+        }
+    }
+    
+    function blockUser() {
+        if (confirm('Are you sure you want to block this user? You will no longer receive messages from them.')) {
+            alert('User blocked successfully.');
+        }
+    }
+    
+    function sendTip() {
+        const amount = prompt('Enter tip amount (Ksh):');
+        if (amount && !isNaN(amount) && amount > 0) {
+            alert(`Tip of Ksh ${amount} sent successfully!`);
+        }
+    }
+</script>
+{% endblock %}

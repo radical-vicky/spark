@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}Email Management | KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Email Addresses</h1>
+        <p class="text-gray-600 mt-2">Manage your email addresses for account notifications and password resets</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Main Content -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                {% if user.emailaddress_set.all %}
+                <h2 class="text-xl font-bold mb-6">Your Email Addresses</h2>
+                
+                <form action="{% url 'account_email' %}" method="POST">
+                    {% csrf_token %}
+                    
+                    <div class="space-y-4">
+                        {% for emailaddress in user.emailaddress_set.all %}
+                        <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                            <div class="flex items-center">
+                                <input id="email_radio_{{ forloop.counter }}" type="radio" 
+                                       name="email" value="{{ emailaddress.email }}" 
+                                       {% if emailaddress.primary or user.emailaddress_set.count == 1 %}checked{% endif %}
+                                       class="w-4 h-4 text-purple-600 border-gray-300 focus:ring-purple-500">
+                                
+                                <label for="email_radio_{{ forloop.counter }}" class="ml-3 flex items-center">
+                                    <div>
+                                        <div class="font-medium">{{ emailaddress.email }}</div>
+                                        <div class="text-sm text-gray-500">
+                                            {% if emailaddress.primary %}
+                                            <span class="bg-green-100 text-green-600 px-2 py-1 rounded-full">Primary</span>
+                                            {% endif %}
+                                            {% if emailaddress.verified %}
+                                            <span class="bg-blue-100 text-blue-600 px-2 py-1 rounded-full ml-2">Verified</span>
+                                            {% else %}
+                                            <span class="bg-yellow-100 text-yellow-600 px-2 py-1 rounded-full ml-2">Unverified</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                {% if not emailaddress.primary %}
+                                <button type="submit" name="action_primary" 
+                                        class="px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 transition">
+                                    Make Primary
+                                </button>
+                                {% endif %}
+                                
+                                {% if not emailaddress.verified %}
+                                <button type="submit" name="action_send" 
+                                        class="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition">
+                                    Resend Verification
+                                </button>
+                                {% endif %}
+                                
+                                <button type="submit" name="action_remove" 
+                                        class="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition">
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mt-6 flex justify-between">
+                        <button type="submit" name="action_primary" 
+                                class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                            Make Primary
+                        </button>
+                        
+                        <button type="submit" name="action_remove" 
+                                class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                            Remove Selected
+                        </button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="text-center py-8">
+                    <i class="fas fa-envelope text-4xl text-gray-300 mb-4"></i>
+                    <p class="text-gray-600">No email addresses added yet.</p>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Add Email Form -->
+            <div class="mt-8 bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-xl font-bold mb-6">Add Email Address</h2>
+                
+                <form method="POST" action="{% url 'account_email' %}">
+                    {% csrf_token %}
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            New Email Address
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-envelope text-gray-400"></i>
+                            </div>
+                            <input type="email" name="email" required 
+                                   class="pl-10 w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                   placeholder="Enter new email address">
+                        </div>
+                        {% if form.errors %}
+                        <div class="mt-2 text-sm text-red-600">{{ form.email.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <button type="submit" name="action_add" 
+                            class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-plus mr-2"></i> Add Email Address
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="lg:col-span-1">
+            <!-- Email Tips -->
+            <div class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl p-6 mb-6">
+                <h3 class="font-bold text-lg mb-4 flex items-center">
+                    <i class="fas fa-info-circle text-blue-500 mr-2"></i>
+                    Email Management Tips
+                </h3>
+                <ul class="space-y-3 text-sm text-gray-700">
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Your primary email is used for all notifications</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Verify all emails to ensure you receive important updates</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>You can add multiple emails for backup</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                        <span>Keep at least one verified email address</span>
+                    </li>
+                </ul>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="font-bold text-lg mb-4">Quick Actions</h3>
+                <div class="space-y-3">
+                    <a href="{% url 'profile' %}" 
+                       class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                        <i class="fas fa-user text-purple-500 mr-3"></i>
+                        <span>Back to Profile</span>
+                    </a>
+                    
+                    <a href="{% url 'account_change_password' %}" 
+                       class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                        <i class="fas fa-key text-blue-500 mr-3"></i>
+                        <span>Change Password</span>
+                    </a>
+                    
+                    <a href="{% url 'account_logout' %}" 
+                       class="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition text-red-600">
+                        <i class="fas fa-sign-out-alt mr-3"></i>
+                        <span>Sign Out</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Cancel Booking - KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-2xl">
+    <div class="bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
+                <i class="fas fa-exclamation-triangle text-red-500 text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800">Cancel Booking</h1>
+            <p class="text-gray-600 mt-2">Booking #{{ booking.id }}</p>
+        </div>
+        
+        <div class="mb-8 p-6 bg-gradient-to-r from-red-50 to-rose-50 border border-red-200 rounded-xl">
+            <h2 class="text-xl font-bold text-red-800 mb-3">Are you sure?</h2>
+            <p class="text-red-700 mb-4">
+                You are about to cancel your booking with 
+                <span class="font-bold">{{ booking.performer.user.username }}</span>
+                scheduled for 
+                <span class="font-bold">{{ booking.booking_date|date:"F j, Y g:i A" }}</span>.
+            </p>
+            
+            <div class="space-y-2">
+                <div class="flex items-center text-red-600">
+                    <i class="fas fa-info-circle mr-2"></i>
+                    <span class="text-sm">Cancellation Policy:</span>
+                </div>
+                <ul class="text-sm text-red-600 space-y-1 ml-6">
+                    <li>• 50% refund if cancelled 24 hours before booking</li>
+                    <li>• No refund if cancelled within 24 hours</li>
+                    <li>• The performer will be notified of the cancellation</li>
+                </ul>
+            </div>
+        </div>
+        
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="mb-6">
+                <label for="id_reason" class="block text-sm font-semibold text-gray-700 mb-2">
+                    Reason for Cancellation (Optional)
+                </label>
+                <textarea name="reason" 
+                         id="id_reason"
+                         rows="3"
+                         class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-purple-500 focus:ring-4 focus:ring-purple-100 transition-all duration-300 resize-none"
+                         placeholder="Please let us know why you're cancelling..."></textarea>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row gap-4">
+                <a href="{% url 'booking_detail' booking.id %}" 
+                   class="flex-1 px-6 py-3.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-400 transition-all duration-300 font-medium flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    Go Back
+                </a>
+                <button type="submit" 
+                        class="flex-1 px-6 py-3.5 bg-gradient-to-r from-red-500 to-rose-500 text-white rounded-xl hover:shadow-xl hover:scale-[1.02] transition-all duration-300 font-bold flex items-center justify-center gap-2">
+                    <i class="fas fa-times"></i>
+                    Confirm Cancellation
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

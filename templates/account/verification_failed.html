@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}Verification Failed | KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 py-12">
+    <div class="container mx-auto px-4">
+        <div class="max-w-md mx-auto">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <a href="{% url 'home' %}" class="inline-block mb-6">
+                    <div class="flex items-center justify-center space-x-2">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-pink-500"></div>
+                        <span class="text-2xl font-bold text-gray-800">KenyaCompanions</span>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Error Message -->
+            <div class="bg-white rounded-xl shadow-lg p-8 text-center">
+                <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-r from-red-400 to-pink-400 flex items-center justify-center">
+                    <i class="fas fa-exclamation-triangle text-white text-3xl"></i>
+                </div>
+                
+                <h1 class="text-2xl font-bold text-gray-800 mb-4">Verification Failed</h1>
+                
+                <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+                    <div class="flex items-center">
+                        <i class="fas fa-times-circle text-red-500 mr-3"></i>
+                        <div class="text-left">
+                            <div class="font-medium text-red-800">Invalid Verification Link</div>
+                            <div class="text-sm text-red-600 mt-1">
+                                The confirmation link was invalid, possibly because it has already been used or has expired.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-gray-600 mb-6">
+                    Please try requesting a new verification email or contact support for assistance.
+                </p>
+                
+                <div class="space-y-4">
+                    <a href="{% url 'account_email' %}" 
+                       class="block w-full py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-paper-plane mr-2"></i> Request New Verification Email
+                    </a>
+                    
+                    <a href="{% url 'account_login' %}" 
+                       class="block w-full py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-bold hover:bg-purple-50 transition">
+                        <i class="fas fa-sign-in-alt mr-2"></i> Sign In
+                    </a>
+                    
+                    <a href="{% url 'contact' %}" 
+                       class="block w-full py-3 border-2 border-gray-300 text-gray-600 rounded-lg font-bold hover:bg-gray-50 transition">
+                        <i class="fas fa-headset mr-2"></i> Contact Support
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

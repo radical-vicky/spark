@@ -1,0 +1,417 @@
+{% extends 'base.html' %}
+
+{% block extra_css %}
+<style>
+    .filter-section {
+        transition: all 0.3s ease;
+    }
+    
+    .performer-card {
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .online-dot {
+        width: 12px;
+        height: 12px;
+        background-color: #10B981;
+        border-radius: 50%;
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        border: 2px solid white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row gap-8">
+    <!-- Filters Sidebar -->
+    <div class="lg:w-1/4">
+        <div class="bg-white rounded-xl shadow-lg p-6 sticky top-24 filter-section">
+            <h2 class="text-2xl font-bold mb-6">
+                <i class="fas fa-filter mr-2 text-purple-600"></i>
+                Filters
+            </h2>
+            
+            <form method="GET" action="{% url 'performer_list' %}" id="filter-form">
+                <!-- Location -->
+                <div class="mb-6">
+                    <h3 class="font-bold mb-3 text-gray-700">
+                        <i class="fas fa-map-marker-alt mr-2"></i>Location
+                    </h3>
+                    <select name="county" class="w-full p-3 border border-gray-300 rounded-lg mb-3">
+                        <option value="">All Counties</option>
+                        {% for county in popular_counties %}
+                        <option value="{{ county.id }}" {% if request.GET.county == county.id|stringformat:"i" %}selected{% endif %}>
+                            {{ county.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    
+                    <select name="town" class="w-full p-3 border border-gray-300 rounded-lg">
+                        <option value="">All Towns</option>
+                        <!-- Towns will be populated via AJAX -->
+                    </select>
+                </div>
+                
+                <!-- Gender -->
+                <div class="mb-6">
+                    <h3 class="font-bold mb-3 text-gray-700">
+                        <i class="fas fa-venus-mars mr-2"></i>Gender
+                    </h3>
+                    <select name="gender" class="w-full p-3 border border-gray-300 rounded-lg">
+                        <option value="">Any Gender</option>
+                        <option value="M" {% if request.GET.gender == 'M' %}selected{% endif %}>Male</option>
+                        <option value="F" {% if request.GET.gender == 'F' %}selected{% endif %}>Female</option>
+                        <option value="O" {% if request.GET.gender == 'O' %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+                
+                <!-- Age Range -->
+                <div class="mb-6">
+                    <h3 class="font-bold mb-3 text-gray-700">
+                        <i class="fas fa-birthday-cake mr-2"></i>Age Range
+                    </h3>
+                    <div class="flex items-center space-x-4">
+                        <input type="number" name="min_age" min="18" max="100" 
+                               value="{{ request.GET.min_age|default:18 }}" 
+                               class="w-1/2 p-3 border border-gray-300 rounded-lg">
+                        <span class="text-gray-500">to</span>
+                        <input type="number" name="max_age" min="18" max="100" 
+                               value="{{ request.GET.max_age|default:40 }}" 
+                               class="w-1/2 p-3 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                
+                <!-- Status Filters -->
+                <div class="mb-6">
+                    <h3 class="font-bold mb-3 text-gray-700">
+                        <i class="fas fa-badge-check mr-2"></i>Status
+                    </h3>
+                    <div class="space-y-2">
+                        <label class="flex items-center">
+                            <input type="checkbox" name="is_live" value="true" 
+                                   {% if request.GET.is_live %}checked{% endif %} 
+                                   class="mr-3 h-5 w-5 text-purple-600 rounded">
+                            <span>Live Now Only</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="checkbox" name="is_vip" value="true" 
+                                   {% if request.GET.is_vip %}checked{% endif %} 
+                                   class="mr-3 h-5 w-5 text-purple-600 rounded">
+                            <span>VIP Only</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="checkbox" name="is_verified" value="true" 
+                                   {% if request.GET.is_verified %}checked{% endif %} 
+                                   class="mr-3 h-5 w-5 text-purple-600 rounded">
+                            <span>Verified Only</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Services -->
+                <div class="mb-6">
+                    <h3 class="font-bold mb-3 text-gray-700">
+                        <i class="fas fa-concierge-bell mr-2"></i>Services
+                    </h3>
+                    <div class="max-h-48 overflow-y-auto custom-scrollbar">
+                        <!-- Services will be populated via AJAX -->
+                        <div id="services-list"></div>
+                    </div>
+                </div>
+                
+                <div class="space-y-3">
+                    <button type="submit" class="w-full bg-gradient-to-r from-purple-600 to-pink-500 text-white py-3 rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-search mr-2"></i> Apply Filters
+                    </button>
+                    <button type="button" onclick="resetFilters()" class="w-full bg-gray-200 text-gray-700 py-3 rounded-lg font-bold hover:bg-gray-300 transition">
+                        <i class="fas fa-redo mr-2"></i> Reset Filters
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="lg:w-3/4">
+        <!-- Search Bar -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex-1">
+                    <div class="relative">
+                        <input type="text" id="search-input" 
+                               placeholder="Search performers by name, location, or services..." 
+                               class="w-full p-4 pl-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="hidden md:block">
+                        <span class="text-gray-600">{{ total_performers }} performers found</span>
+                    </div>
+                    <select id="sort-select" class="p-3 border border-gray-300 rounded-lg">
+                        <option value="-is_live,-is_vip">Recommended</option>
+                        <option value="-is_live">Live First</option>
+                        <option value="-is_vip">VIP First</option>
+                        <option value="-created_at">Newest</option>
+                        <option value="user__username">A to Z</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Results Grid -->
+        <div id="performers-grid">
+            {% if page_obj %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {% for performer in page_obj %}
+                <div class="bg-white rounded-xl shadow-lg overflow-hidden performer-card card-hover">
+                    <div class="relative">
+                        {% if performer.profile_image %}
+                        <img src="{{ performer.profile_image.url }}" alt="{{ performer.user.username }}" 
+                             class="w-full h-64 object-cover">
+                        {% else %}
+                        <div class="w-full h-64 bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center">
+                            <i class="fas fa-user text-white text-6xl"></i>
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Badges -->
+                        <div class="absolute top-3 left-3 flex flex-col space-y-2">
+                            {% if performer.is_verified %}
+                            <span class="verified-badge text-white px-3 py-1 rounded-full text-sm flex items-center w-fit">
+                                <i class="fas fa-check-circle mr-1"></i> Verified
+                            </span>
+                            {% endif %}
+                            {% if performer.is_vip %}
+                            <span class="vip-gradient text-black px-3 py-1 rounded-full text-sm font-bold flex items-center w-fit">
+                                <i class="fas fa-crown mr-1"></i> VIP
+                            </span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if performer.is_live %}
+                        <div class="absolute top-3 right-3">
+                            <span class="live-pulse bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold flex items-center">
+                                <i class="fas fa-circle mr-1 text-xs"></i> LIVE
+                            </span>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="absolute bottom-3 left-3">
+                            <span class="bg-black bg-opacity-50 text-white px-3 py-1 rounded text-sm">
+                                {{ performer.age }}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <h3 class="font-bold text-xl">{{ performer.user.get_full_name|default:performer.user.username }}</h3>
+                                <p class="text-gray-600">{{ performer.get_gender_display }}</p>
+                            </div>
+                            <div class="flex items-center">
+                                <i class="fas fa-star text-yellow-400 mr-1"></i>
+                                <span class="font-bold">4.8</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center text-gray-600 mb-3">
+                            <i class="fas fa-map-marker-alt mr-2"></i>
+                            <span>
+                                {% if performer.county %}
+                                {{ performer.county.name }}
+                                {% if performer.town %}, {{ performer.town.name }}{% endif %}
+                                {% else %}
+                                Kenya
+                                {% endif %}
+                            </span>
+                        </div>
+                        
+                        <p class="text-gray-700 mb-4 text-sm line-clamp-2">
+                            {% if performer.bio %}
+                                {{ performer.bio|truncatechars:100 }}
+                            {% else %}
+                                No bio available
+                            {% endif %}
+                        </p>
+                        
+                        <!-- Services Tags -->
+                        <div class="mb-4">
+                            {% for service in performer.services|slice:":3" %}
+                            <span class="inline-block bg-purple-100 text-purple-600 text-xs px-2 py-1 rounded mr-1 mb-1">
+                                {{ service }}
+                            </span>
+                            {% endfor %}
+                            {% if performer.services|length > 3 %}
+                            <span class="inline-block bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded">
+                                +{{ performer.services|length|add:"-3" }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="flex space-x-2">
+                            <a href="{% url 'performer_detail' performer.user.username %}" 
+                               class="flex-1 bg-gradient-to-r from-purple-600 to-pink-500 text-white text-center py-2 rounded-lg hover:shadow-lg transition">
+                                View Profile
+                            </a>
+                            {% if user.is_authenticated %}
+                            <a href="{% url 'send_message' performer.user.username %}" 
+                               class="px-4 py-2 border border-purple-600 text-purple-600 rounded-lg hover:bg-purple-50 transition">
+                                <i class="fas fa-envelope"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <div class="mt-12">
+                <div class="flex justify-center">
+                    <nav class="flex items-center space-x-2">
+                        {% if page_obj.has_previous %}
+                        <a href="?page=1{% if request.GET %}&{{ request.GET.urlencode }}{% endif %}" 
+                           class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                            <i class="fas fa-angle-double-left"></i>
+                        </a>
+                        <a href="?page={{ page_obj.previous_page_number }}{% if request.GET %}&{{ request.GET.urlencode }}{% endif %}" 
+                           class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                            <i class="fas fa-angle-left"></i>
+                        </a>
+                        {% endif %}
+                        
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if page_obj.number == num %}
+                            <span class="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg">
+                                {{ num }}
+                            </span>
+                            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                            <a href="?page={{ num }}{% if request.GET %}&{{ request.GET.urlencode }}{% endif %}" 
+                               class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                                {{ num }}
+                            </a>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}{% if request.GET %}&{{ request.GET.urlencode }}{% endif %}" 
+                           class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                            <i class="fas fa-angle-right"></i>
+                        </a>
+                        <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET %}&{{ request.GET.urlencode }}{% endif %}" 
+                           class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                            <i class="fas fa-angle-double-right"></i>
+                        </a>
+                        {% endif %}
+                    </nav>
+                </div>
+                
+                <p class="text-center text-gray-600 mt-4">
+                    Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }} performers
+                </p>
+            </div>
+            {% endif %}
+            
+            {% else %}
+            <div class="bg-white rounded-xl shadow-lg p-12 text-center">
+                <i class="fas fa-users text-5xl text-gray-300 mb-4"></i>
+                <h3 class="text-2xl font-bold mb-3">No Performers Found</h3>
+                <p class="text-gray-600 mb-6">Try adjusting your filters or search criteria.</p>
+                <button onclick="resetFilters()" class="bg-gradient-to-r from-purple-600 to-pink-500 text-white px-6 py-3 rounded-lg font-bold">
+                    Reset All Filters
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Reset filters
+    function resetFilters() {
+        document.getElementById('filter-form').reset();
+        window.location.href = "{% url 'performer_list' %}";
+    }
+    
+    // Search functionality
+    document.getElementById('search-input').addEventListener('input', function(e) {
+        const searchTerm = e.target.value;
+        if (searchTerm.length > 2) {
+            fetch(`/performers/search/?q=${searchTerm}`)
+                .then(response => response.json())
+                .then(data => {
+                    // Update results (simplified)
+                    console.log('Search results:', data);
+                });
+        }
+    });
+    
+    // Sort functionality
+    document.getElementById('sort-select').addEventListener('change', function(e) {
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.set('sort', e.target.value);
+        window.location.href = currentUrl.toString();
+    });
+    
+    // Load towns based on selected county
+    document.querySelector('select[name="county"]').addEventListener('change', function(e) {
+        const countyId = e.target.value;
+        const townSelect = document.querySelector('select[name="town"]');
+        
+        if (countyId) {
+            fetch(`/api/get-towns/?county=${countyId}`)
+                .then(response => response.json())
+                .then(data => {
+                    townSelect.innerHTML = '<option value="">All Towns</option>';
+                    data.forEach(town => {
+                        const option = document.createElement('option');
+                        option.value = town.id;
+                        option.textContent = town.name;
+                        townSelect.appendChild(option);
+                    });
+                });
+        } else {
+            townSelect.innerHTML = '<option value="">All Towns</option>';
+        }
+    });
+    
+    // Load services
+    fetch('/api/get-services/')
+        .then(response => response.json())
+        .then(data => {
+            const servicesList = document.getElementById('services-list');
+            data.forEach(service => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center mb-2';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'services';
+                checkbox.value = service.name;
+                checkbox.className = 'mr-3 h-4 w-4 text-purple-600 rounded';
+                
+                // Check if this service is in current filters
+                const currentServices = new URLSearchParams(window.location.search).getAll('services');
+                if (currentServices.includes(service.name)) {
+                    checkbox.checked = true;
+                }
+                
+                const span = document.createElement('span');
+                span.className = 'text-sm';
+                span.textContent = service.name;
+                
+                label.appendChild(checkbox);
+                label.appendChild(span);
+                servicesList.appendChild(label);
+            });
+        });
+</script>
+{% endblock %}

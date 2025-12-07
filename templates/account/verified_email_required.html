@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}Email Verification Required | KenyaCompanions{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 py-12">
+    <div class="container mx-auto px-4">
+        <div class="max-w-md mx-auto">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <a href="{% url 'home' %}" class="inline-block mb-6">
+                    <div class="flex items-center justify-center space-x-2">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-pink-500"></div>
+                        <span class="text-2xl font-bold text-gray-800">KenyaCompanions</span>
+                    </div>
+                </a>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-8 text-center">
+                <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-r from-yellow-400 to-orange-400 flex items-center justify-center">
+                    <i class="fas fa-envelope text-white text-3xl"></i>
+                </div>
+                
+                <h1 class="text-2xl font-bold text-gray-800 mb-4">Email Verification Required</h1>
+                
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+                    <div class="flex items-center">
+                        <i class="fas fa-exclamation-triangle text-yellow-500 mr-3"></i>
+                        <div class="text-left">
+                            <div class="font-medium text-yellow-800">Verify Your Email to Continue</div>
+                            <div class="text-sm text-yellow-600 mt-1">
+                                You must verify your email address before accessing this page.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-gray-600 mb-6">
+                    We've sent a verification email to <strong>{{ user.email }}</strong>. 
+                    Please check your inbox and follow the instructions to verify your email address.
+                </p>
+                
+                <div class="space-y-4">
+                    <form method="POST" action="{% url 'account_email' %}">
+                        {% csrf_token %}
+                        <button type="submit" name="action_send" 
+                                class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                            <i class="fas fa-paper-plane mr-2"></i> Resend Verification Email
+                        </button>
+                    </form>
+                    
+                    <a href="{% url 'account_email' %}" 
+                       class="block w-full py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-bold hover:bg-purple-50 transition">
+                        <i class="fas fa-cog mr-2"></i> Manage Email Addresses
+                    </a>
+                    
+                    <a href="{% url 'account_logout' %}" 
+                       class="block w-full py-3 border-2 border-gray-300 text-gray-600 rounded-lg font-bold hover:bg-gray-50 transition">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Sign Out
+                    </a>
+                </div>
+            </div>
+
+            <!-- Troubleshooting -->
+            <div class="mt-8 bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl p-6">
+                <h3 class="font-bold text-lg mb-4 flex items-center">
+                    <i class="fas fa-question-circle text-blue-500 mr-2"></i>
+                    Not Receiving the Email?
+                </h3>
+                <ul class="space-y-3 text-sm text-gray-700">
+                    <li class="flex items-start">
+                        <i class="fas fa-search text-blue-500 mr-2 mt-1"></i>
+                        <span>Check your spam or junk folder</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-sync-alt text-blue-500 mr-2 mt-1"></i>
+                        <span>Wait a few minutes and try resending</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-envelope text-blue-500 mr-2 mt-1"></i>
+                        <span>Ensure you're checking the correct email account</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fas fa-headset text-blue-500 mr-2 mt=1"></i>
+                        <span>Contact support if the problem persists</span>
+                    </li>
+                </ul>
+                
+                <div class="mt-4 pt-4 border-t border-blue-200">
+                    <a href="{% url 'contact' %}" 
+                       class="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center">
+                        <i class="fas fa-headset mr-2"></i> Contact Support
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

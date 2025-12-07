@@ -1,0 +1,1292 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ stream.title }} | Live Stream | KenyaCompanions{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stream-container {
+        display: grid;
+        grid-template-columns: 1fr 400px;
+        gap: 20px;
+        min-height: calc(100vh - 200px);
+    }
+    
+    @media (max-width: 1200px) {
+        .stream-container {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .video-wrapper {
+        position: relative;
+        background: #000;
+        border-radius: 12px;
+        overflow: hidden;
+        min-height: 500px;
+    }
+    
+    .chat-container {
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 200px);
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+    }
+    
+    .message-bubble {
+        max-width: 85%;
+        word-wrap: break-word;
+        margin-bottom: 12px;
+    }
+    
+    .message-sent {
+        margin-left: auto;
+        background: linear-gradient(135deg, #8B5CF6, #EC4899);
+        color: white;
+        border-radius: 18px 18px 4px 18px;
+    }
+    
+    .message-received {
+        margin-right: auto;
+        background: #f3f4f6;
+        color: #374151;
+        border-radius: 18px 18px 18px 4px;
+    }
+    
+    .live-pulse {
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+    
+    .gift-animation {
+        position: absolute;
+        animation: floatUp 3s ease-out forwards;
+        pointer-events: none;
+        z-index: 10;
+    }
+    
+    @keyframes floatUp {
+        0% { 
+            transform: translateY(100px) scale(0.5);
+            opacity: 0; 
+        }
+        20% { 
+            opacity: 1;
+            transform: translateY(80px) scale(1);
+        }
+        80% { 
+            opacity: 1;
+        }
+        100% { 
+            transform: translateY(-100px) scale(0.5);
+            opacity: 0; 
+        }
+    }
+    
+    .tip-button {
+        transition: all 0.3s ease;
+    }
+    
+    .tip-button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+    }
+    
+    .viewer-avatar {
+        transition: transform 0.3s ease;
+    }
+    
+    .viewer-avatar:hover {
+        transform: scale(1.2);
+        z-index: 5;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 10px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Stream Header -->
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
+        <div>
+            <div class="flex items-center space-x-3">
+                <a href="{% url 'live_now' %}" class="text-gray-600 hover:text-purple-600">
+                    <i class="fas fa-arrow-left"></i>
+                </a>
+                <h1 class="text-2xl font-bold truncate max-w-2xl">{{ stream.title }}</h1>
+                <span class="live-pulse bg-red-600 text-white px-3 py-1 rounded-full text-sm font-bold whitespace-nowrap">
+                    <i class="fas fa-circle mr-1"></i> LIVE
+                </span>
+            </div>
+            <div class="flex items-center space-x-4 mt-2 flex-wrap">
+                <a href="{% url 'performer_detail' stream.performer.user.username %}" 
+                   class="flex items-center space-x-2 hover:text-purple-600 transition">
+                    {% if stream.performer.profile_image %}
+                    <img src="{{ stream.performer.profile_image.url }}" 
+                         alt="{{ stream.performer.user.username }}" 
+                         class="w-8 h-8 rounded-full">
+                    {% else %}
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-400 to-pink-400"></div>
+                    {% endif %}
+                    <span class="font-medium">{{ stream.performer.user.get_full_name|default:stream.performer.user.username }}</span>
+                </a>
+                <span class="text-gray-500">
+                    <i class="fas fa-map-marker-alt mr-1"></i>
+                    {{ stream.performer.county.name|default:"Kenya" }}
+                </span>
+                {% if stream.performer.is_vip %}
+                <span class="bg-gradient-to-r from-yellow-400 to-orange-400 text-black px-3 py-1 rounded-full text-xs font-bold">
+                    <i class="fas fa-crown mr-1"></i> VIP
+                </span>
+                {% endif %}
+                {% if stream.performer.is_verified %}
+                <span class="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-bold">
+                    <i class="fas fa-check mr-1"></i> VERIFIED
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center bg-gray-100 px-4 py-2 rounded-full">
+                <i class="fas fa-eye text-gray-600 mr-2"></i>
+                <span class="font-bold" id="viewer-count">{{ stream.viewer_count }}</span>
+                <span class="ml-1 text-gray-600">viewers</span>
+            </div>
+            
+            <div class="relative group">
+                <button class="p-3 bg-gray-100 rounded-full hover:bg-gray-200 transition">
+                    <i class="fas fa-share-alt"></i>
+                </button>
+                <div class="absolute right-0 mt-2 w-48 bg-white shadow-xl rounded-lg p-3 hidden group-hover:block z-10">
+                    <h4 class="font-bold mb-2 text-sm">Share Stream</h4>
+                    <div class="space-y-2">
+                        <button onclick="shareStream('facebook')" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                            <i class="fab fa-facebook text-blue-600 mr-2"></i>
+                            <span class="text-sm">Facebook</span>
+                        </button>
+                        <button onclick="shareStream('twitter')" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                            <i class="fab fa-twitter text-blue-400 mr-2"></i>
+                            <span class="text-sm">Twitter</span>
+                        </button>
+                        <button onclick="shareStream('whatsapp')" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                            <i class="fab fa-whatsapp text-green-500 mr-2"></i>
+                            <span class="text-sm">WhatsApp</span>
+                        </button>
+                        <button onclick="copyStreamLink()" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                            <i class="fas fa-link text-purple-500 mr-2"></i>
+                            <span class="text-sm">Copy Link</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="relative group">
+                <button class="p-3 bg-gray-100 rounded-full hover:bg-gray-200 transition">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <div class="absolute right-0 mt-2 w-48 bg-white shadow-xl rounded-lg p-3 hidden group-hover:block z-10">
+                    <button onclick="reportStream()" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded text-red-600">
+                        <i class="fas fa-flag mr-2"></i>
+                        <span>Report Stream</span>
+                    </button>
+                    <button onclick="toggleQuality()" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                        <i class="fas fa-tv mr-2"></i>
+                        <span>Quality: Auto</span>
+                    </button>
+                    <button onclick="toggleTheaterMode()" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                        <i class="fas fa-expand-alt mr-2"></i>
+                        <span>Theater Mode</span>
+                    </button>
+                    <button onclick="toggleChat()" class="flex items-center w-full text-left p-2 hover:bg-gray-100 rounded">
+                        <i class="fas fa-comments mr-2"></i>
+                        <span>Toggle Chat</span>
+                    </button>
+                </div>
+            </div>
+            
+            {% if request.user == stream.performer.user %}
+            <a href="{% url 'end_stream' stream.id %}" 
+               class="px-6 py-3 bg-red-600 text-white rounded-lg font-bold hover:bg-red-700 transition">
+                End Stream
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Stream Container -->
+    <div class="stream-container">
+        <!-- Video Player -->
+        <div class="video-wrapper">
+            <!-- Video Player Placeholder -->
+            <div id="video-player" class="w-full h-full flex items-center justify-center relative">
+                <div id="video-placeholder" class="text-center text-white">
+                    <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 flex items-center justify-center">
+                        <i class="fas fa-broadcast-tower text-3xl"></i>
+                    </div>
+                    <p class="text-xl mb-2">Live Stream Player</p>
+                    <p class="opacity-75 mb-6">Connecting to stream...</p>
+                    <div class="flex items-center justify-center space-x-4">
+                        <div class="loader"></div>
+                        <span>Loading stream...</span>
+                    </div>
+                </div>
+                
+                <!-- Video Controls -->
+                <div id="video-controls" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-4 opacity-0 hover:opacity-100 transition-opacity">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-4">
+                            <button id="play-pause" class="w-12 h-12 bg-white bg-opacity-20 text-white rounded-full hover:bg-opacity-30 transition">
+                                <i class="fas fa-pause"></i>
+                            </button>
+                            <div class="text-white">
+                                <div class="text-sm opacity-75">Volume</div>
+                                <input type="range" min="0" max="100" value="80" class="w-32 accent-white">
+                            </div>
+                            <div class="text-white text-sm">
+                                <span id="current-time">00:00</span> / <span id="duration">LIVE</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center space-x-4">
+                            <button onclick="togglePictureInPicture()" class="p-3 bg-white bg-opacity-20 text-white rounded-lg hover:bg-opacity-30 transition">
+                                <i class="fas fa-picture-in-picture"></i>
+                            </button>
+                            <button onclick="toggleFullscreen()" class="p-3 bg-white bg-opacity-20 text-white rounded-lg hover:bg-opacity-30 transition">
+                                <i class="fas fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Gift Animations Container -->
+                <div id="gift-animations" class="absolute inset-0 pointer-events-none"></div>
+                
+                <!-- Stream Info Overlay -->
+                <div class="absolute top-4 left-4 text-white bg-black bg-opacity-50 rounded-lg p-3 max-w-md">
+                    <div class="font-bold mb-1">{{ stream.title }}</div>
+                    <div class="text-sm opacity-90">{{ stream.performer.user.username }}</div>
+                    {% if stream.description %}
+                    <div class="text-xs mt-2 opacity-80">{{ stream.description|truncatechars:100 }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Chat Sidebar -->
+        <div class="chat-container">
+            <!-- Chat Header -->
+            <div class="p-4 border-b">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-lg">Live Chat</h3>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="clearChat()" class="text-gray-500 hover:text-purple-600 text-sm">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                        <button onclick="toggleChatEmojis()" class="text-gray-500 hover:text-purple-600 text-sm">
+                            <i class="fas fa-smile"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center text-sm text-gray-600 mt-1">
+                    <i class="fas fa-users mr-1"></i>
+                    <span id="chat-user-count">{{ stream.viewer_count }}</span>
+                    <span class="ml-1">people chatting</span>
+                </div>
+            </div>
+            
+            <!-- Chat Messages -->
+            <div class="chat-messages custom-scrollbar" id="chat-messages">
+                <!-- System Welcome Message -->
+                <div class="text-center mb-4">
+                    <span class="inline-block bg-gray-100 text-gray-600 text-sm px-3 py-1 rounded-full">
+                        You joined the stream
+                    </span>
+                </div>
+                
+                <!-- Sample Messages -->
+                <div class="message-bubble message-received p-3">
+                    <div class="flex items-start">
+                        <div class="w-6 h-6 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 mr-2"></div>
+                        <div>
+                            <div class="font-bold text-xs">JohnDoe</div>
+                            <div>Hey everyone! Great stream so far 🔥</div>
+                            <div class="text-xs text-gray-500 mt-1">2 min ago</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="message-bubble message-sent p-3">
+                    <div class="flex items-start justify-end">
+                        <div>
+                            <div class="font-bold text-xs text-right">You</div>
+                            <div>Love the energy in here! 😍</div>
+                            <div class="text-xs text-gray-500 mt-1 text-right">1 min ago</div>
+                        </div>
+                        <div class="w-6 h-6 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 ml-2"></div>
+                    </div>
+                </div>
+                
+                <!-- Gift Message -->
+                <div class="text-center my-4">
+                    <div class="inline-flex items-center bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 px-4 py-2 rounded-full">
+                        <i class="fas fa-gift text-yellow-500 mr-2"></i>
+                        <span class="font-medium">Mike sent a Rose Gift! 🌹</span>
+                    </div>
+                </div>
+                
+                <div class="message-bubble message-received p-3">
+                    <div class="flex items-start">
+                        <div class="w-6 h-6 rounded-full bg-gradient-to-r from-green-400 to-emerald-400 mr-2"></div>
+                        <div>
+                            <div class="font-bold text-xs">SarahK</div>
+                            <div>Can you play some music? 🎵</div>
+                            <div class="text-xs text-gray-500 mt-1">Just now</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Chat Input -->
+            <div class="p-4 border-t">
+                {% if user.is_authenticated %}
+                <div class="flex space-x-2">
+                    <div class="flex-1 relative">
+                        <input type="text" placeholder="Type a message..." 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               id="chat-input">
+                        <div id="emoji-picker" class="absolute bottom-full mb-2 bg-white shadow-lg rounded-lg p-3 hidden">
+                            <div class="grid grid-cols-8 gap-2">
+                                <button onclick="addEmoji('😀')" class="p-2 hover:bg-gray-100 rounded">😀</button>
+                                <button onclick="addEmoji('😍')" class="p-2 hover:bg-gray-100 rounded">😍</button>
+                                <button onclick="addEmoji('🔥')" class="p-2 hover:bg-gray-100 rounded">🔥</button>
+                                <button onclick="addEmoji('🎉')" class="p-2 hover:bg-gray-100 rounded">🎉</button>
+                                <button onclick="addEmoji('❤️')" class="p-2 hover:bg-gray-100 rounded">❤️</button>
+                                <button onclick="addEmoji('👏')" class="p-2 hover:bg-gray-100 rounded">👏</button>
+                                <button onclick="addEmoji('🎵')" class="p-2 hover:bg-gray-100 rounded">🎵</button>
+                                <button onclick="addEmoji('💯')" class="p-2 hover:bg-gray-100 rounded">💯</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="sendMessage()" 
+                            class="px-6 py-3 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+                
+                <!-- Quick Actions -->
+                <div class="flex items-center justify-between mt-3">
+                    <div class="flex space-x-2">
+                        <button onclick="toggleEmojiPicker()" class="p-2 text-gray-600 hover:text-purple-600">
+                            <i class="fas fa-smile"></i>
+                        </button>
+                        <button onclick="sendQuickMessage('🔥')" class="p-2 text-gray-600 hover:text-purple-600">🔥</button>
+                        <button onclick="sendQuickMessage('❤️')" class="p-2 text-gray-600 hover:text-purple-600">❤️</button>
+                        <button onclick="sendQuickMessage('🎉')" class="p-2 text-gray-600 hover:text-purple-600">🎉</button>
+                        <button onclick="sendQuickMessage('👏')" class="p-2 text-gray-600 hover:text-purple-600">👏</button>
+                    </div>
+                    
+                    <button onclick="openGiftMenu()" 
+                            class="px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-400 text-black rounded-lg font-medium hover:shadow-lg transition">
+                        <i class="fas fa-gift mr-2"></i> Send Gift
+                    </button>
+                </div>
+                {% else %}
+                <div class="text-center p-4 bg-gray-50 rounded-lg">
+                    <p class="text-gray-600 mb-3">Sign in to join the chat</p>
+                    <a href="{% url 'account_login' %}?next={% url 'live_stream' stream.id %}" 
+                       class="px-6 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition">
+                        Sign In
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stream Info & Actions -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+        <!-- Stream Details -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="font-bold text-lg mb-4">About This Stream</h3>
+                {% if stream.description %}
+                <p class="text-gray-700 mb-6">{{ stream.description }}</p>
+                {% else %}
+                <p class="text-gray-500 italic mb-6">No description provided.</p>
+                {% endif %}
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="text-center p-4 bg-gray-50 rounded-lg">
+                        <div class="text-2xl font-bold text-purple-600">{{ stream.viewer_count }}</div>
+                        <div class="text-sm text-gray-600">Viewers</div>
+                    </div>
+                    <div class="text-center p-4 bg-gray-50 rounded-lg">
+                        <div class="text-2xl font-bold text-green-600" id="gift-count">42</div>
+                        <div class="text-sm text-gray-600">Gifts Sent</div>
+                    </div>
+                    <div class="text-center p-4 bg-gray-50 rounded-lg">
+                        <div class="text-2xl font-bold text-blue-600" id="stream-duration">2h</div>
+                        <div class="text-sm text-gray-600">Duration</div>
+                    </div>
+                    <div class="text-center p-4 bg-gray-50 rounded-lg">
+                        <div class="text-2xl font-bold text-pink-600" id="message-count">124</div>
+                        <div class="text-sm text-gray-600">Messages</div>
+                    </div>
+                </div>
+                
+                {% if stream.tags %}
+                <div class="mt-6">
+                    <h4 class="font-bold mb-3">Tags</h4>
+                    <div class="flex flex-wrap gap-2">
+                        {% for tag in stream.tags %}
+                        <span class="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm">
+                            #{{ tag }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Performer Actions -->
+                <div class="mt-8 pt-8 border-t">
+                    <h4 class="font-bold mb-4">Support {{ stream.performer.user.username }}</h4>
+                    <div class="flex flex-wrap gap-4">
+                        <a href="{% url 'performer_detail' stream.performer.user.username %}" 
+                           class="px-6 py-3 border-2 border-purple-600 text-purple-600 rounded-lg font-medium hover:bg-purple-50 transition">
+                            <i class="fas fa-user mr-2"></i> View Profile
+                        </a>
+                        <a href="{% url 'send_message' stream.performer.user.username %}" 
+                           class="px-6 py-3 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition">
+                            <i class="fas fa-envelope mr-2"></i> Send Message
+                        </a>
+                        <button onclick="openBookingModal()" 
+                                class="px-6 py-3 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-lg font-medium hover:shadow-lg transition">
+                            <i class="fas fa-calendar-plus mr-2"></i> Book Appointment
+                        </button>
+                        <button onclick="followPerformer()" 
+                                class="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition">
+                            <i class="fas fa-heart mr-2"></i> Follow
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions & Viewers -->
+        <div class="space-y-6">
+            <!-- Gift Shop -->
+            <div class="bg-gradient-to-br from-yellow-50 to-orange-50 border border-yellow-200 rounded-xl shadow-lg p-6">
+                <h3 class="font-bold text-lg mb-6 flex items-center">
+                    <i class="fas fa-gift text-yellow-500 mr-2"></i>
+                    Send a Gift
+                </h3>
+                
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="sendGift('Rose', 100)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-pink-100 to-rose-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-seedling text-pink-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Rose</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 100</div>
+                    </button>
+                    
+                    <button onclick="sendGift('Champagne', 500)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-blue-100 to-cyan-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-wine-glass-alt text-blue-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Champagne</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 500</div>
+                    </button>
+                    
+                    <button onclick="sendGift('Crown', 1000)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-yellow-100 to-orange-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-crown text-yellow-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Crown</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 1,000</div>
+                    </button>
+                    
+                    <button onclick="sendGift('Diamond', 2000)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-purple-100 to-pink-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-gem text-purple-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Diamond</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 2,000</div>
+                    </button>
+                    
+                    <button onclick="sendGift('Heart', 5000)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-red-100 to-pink-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-heart text-red-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Heart</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 5,000</div>
+                    </button>
+                    
+                    <button onclick="sendGift('Star', 10000)" 
+                            class="bg-white rounded-lg p-3 text-center hover:shadow-md transition group">
+                        <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-gradient-to-r from-yellow-100 to-orange-100 flex items-center justify-center group-hover:scale-110 transition">
+                            <i class="fas fa-star text-yellow-500"></i>
+                        </div>
+                        <div class="font-medium text-sm">Star</div>
+                        <div class="text-lg font-bold text-yellow-600">Ksh 10,000</div>
+                    </button>
+                </div>
+                
+                <div class="mt-6 pt-6 border-t border-yellow-200">
+                    <h4 class="font-bold mb-3">Top Gifters</h4>
+                    <div class="space-y-3">
+                        {% for i in "123"|make_list %}
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 mr-3"></div>
+                                <div>
+                                    <div class="font-medium">User{{ i }}</div>
+                                    <div class="text-sm text-gray-600">Ksh {% widthratio i 1 2500 %}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center text-yellow-500">
+                                <i class="fas fa-crown mr-1"></i>
+                                <span class="text-sm">#{{ i }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Viewers -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="font-bold text-lg mb-4">Recent Viewers</h3>
+                <div class="flex flex-wrap gap-3">
+                    {% for i in "123456789"|make_list %}
+                    <div class="viewer-avatar relative group">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 flex items-center justify-center text-white font-bold">
+                            {{ i }}
+                        </div>
+                        <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 bg-gray-900 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                            Viewer {{ i }}
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <div class="viewer-avatar relative group">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 bg-gray-900 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                            More viewers
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 text-center">
+                    <button onclick="showAllViewers()" class="text-purple-600 hover:text-purple-700 text-sm font-medium">
+                        <i class="fas fa-users mr-1"></i> View All {{ stream.viewer_count }} Viewers
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Safety Notice -->
+            <div class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl p-6">
+                <h4 class="font-bold text-lg mb-3 flex items-center">
+                    <i class="fas fa-shield-alt text-blue-500 mr-2"></i>
+                    Safety Reminder
+                </h4>
+                <p class="text-sm text-gray-700 mb-3">
+                    Remember to be respectful in chat. Report any inappropriate behavior.
+                </p>
+                <button onclick="reportStream()" class="w-full text-sm text-red-600 hover:text-red-700 font-medium">
+                    <i class="fas fa-flag mr-1"></i> Report Stream
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gift Modal -->
+<div id="gift-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">Send a Gift</h3>
+                    <button onclick="closeGiftModal()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="text-center mb-6">
+                    <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-r from-yellow-400 to-orange-400 flex items-center justify-center">
+                        <i class="fas fa-gift text-white text-3xl"></i>
+                    </div>
+                    <p class="text-gray-600">Show your appreciation with a special gift!</p>
+                </div>
+                
+                <div class="space-y-4">
+    <!-- Rose Gift -->
+    <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:border-purple-500 transition cursor-pointer"
+         onclick="selectGift('Rose', 100)">
+        <div class="flex items-center">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-r from-yellow-100 to-orange-100 flex items-center justify-center mr-4">
+                <i class="fas fa-seedling text-yellow-500"></i>
+            </div>
+            <div>
+                <div class="font-bold">Rose Gift</div>
+                <div class="text-sm text-gray-600">Show your rose</div>
+            </div>
+        </div>
+        <div class="text-lg font-bold text-yellow-600">
+            Ksh 100
+        </div>
+    </div>
+    
+    <!-- Champagne Gift -->
+    <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:border-purple-500 transition cursor-pointer"
+         onclick="selectGift('Champagne', 500)">
+        <div class="flex items-center">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-r from-yellow-100 to-orange-100 flex items-center justify-center mr-4">
+                <i class="fas fa-wine-glass-alt text-yellow-500"></i>
+            </div>
+            <div>
+                <div class="font-bold">Champagne Gift</div>
+                <div class="text-sm text-gray-600">Show your champagne</div>
+            </div>
+        </div>
+        <div class="text-lg font-bold text-yellow-600">
+            Ksh 500
+        </div>
+    </div>
+    
+    <!-- Crown Gift -->
+    <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:border-purple-500 transition cursor-pointer"
+         onclick="selectGift('Crown', 1000)">
+        <div class="flex items-center">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-r from-yellow-100 to-orange-100 flex items-center justify-center mr-4">
+                <i class="fas fa-crown text-yellow-500"></i>
+            </div>
+            <div>
+                <div class="font-bold">Crown Gift</div>
+                <div class="text-sm text-gray-600">Show your crown</div>
+            </div>
+        </div>
+        <div class="text-lg font-bold text-yellow-600">
+            Ksh 1000
+        </div>
+    </div>
+</div>
+                
+                <div class="mt-8 pt-6 border-t">
+                    <div class="flex justify-between mb-4">
+                        <span class="font-bold">Selected Gift:</span>
+                        <span id="selected-gift-name" class="font-bold text-purple-600">None</span>
+                    </div>
+                    <div class="flex justify-between mb-6">
+                        <span class="font-bold">Amount:</span>
+                        <span id="selected-gift-price" class="text-2xl font-bold text-yellow-600">Ksh 0</span>
+                    </div>
+                    
+                    <div class="flex gap-4">
+                        <button onclick="closeGiftModal()" 
+                                class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition">
+                            Cancel
+                        </button>
+                        <button onclick="confirmGift()" 
+                                class="flex-1 px-6 py-3 bg-gradient-to-r from-yellow-400 to-orange-400 text-black rounded-lg font-bold hover:shadow-lg transition">
+                            Send Gift
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Modal -->
+<div id="booking-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">Book {{ stream.performer.user.username }}</h3>
+                    <button onclick="closeBookingModal()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center">
+                        <i class="fas fa-calendar-alt text-white"></i>
+                    </div>
+                    <p class="text-gray-600">Book a private appointment with {{ stream.performer.user.username }}</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Date</label>
+                        <input type="date" class="w-full px-4 py-3 border border-gray-300 rounded-lg">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Duration</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button class="py-3 border border-gray-300 rounded-lg hover:border-purple-500">1 hr</button>
+                            <button class="py-3 border-2 border-purple-500 bg-purple-50 rounded-lg">2 hrs</button>
+                            <button class="py-3 border border-gray-300 rounded-lg hover:border-purple-500">3 hrs</button>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Special Requests</label>
+                        <textarea rows="3" class="w-full px-4 py-3 border border-gray-300 rounded-lg" placeholder="Any special requests..."></textarea>
+                    </div>
+                </div>
+                
+                <div class="mt-8 pt-6 border-t">
+                    <div class="flex justify-between mb-2">
+                        <span>Hourly Rate:</span>
+                        <span class="font-bold">Ksh 5,000</span>
+                    </div>
+                    <div class="flex justify-between mb-2">
+                        <span>Duration (2 hrs):</span>
+                        <span class="font-bold">Ksh 10,000</span>
+                    </div>
+                    <div class="flex justify-between text-lg font-bold mt-3 pt-3 border-t">
+                        <span>Total:</span>
+                        <span class="text-purple-600">Ksh 10,000</span>
+                    </div>
+                    
+                    <button class="w-full mt-6 py-3 bg-gradient-to-r from-purple-600 to-pink-500 text-white rounded-lg font-bold hover:shadow-lg transition">
+                        <i class="fas fa-lock mr-2"></i> Confirm Booking
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Stream controls
+    const playPauseBtn = document.getElementById('play-pause');
+    let isPlaying = true;
+    
+    playPauseBtn.addEventListener('click', function() {
+        isPlaying = !isPlaying;
+        this.innerHTML = isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+    });
+    
+    // Video controls hover
+    const videoWrapper = document.querySelector('.video-wrapper');
+    const videoControls = document.getElementById('video-controls');
+    
+    videoWrapper.addEventListener('mouseenter', () => {
+        videoControls.style.opacity = '1';
+    });
+    
+    videoWrapper.addEventListener('mouseleave', () => {
+        videoControls.style.opacity = '0';
+    });
+    
+    // Fullscreen toggle
+    function toggleFullscreen() {
+        const elem = document.getElementById('video-player');
+        if (!document.fullscreenElement) {
+            elem.requestFullscreen().catch(err => {
+                console.log(`Error attempting to enable fullscreen: ${err.message}`);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    }
+    
+    // Picture-in-Picture
+    function togglePictureInPicture() {
+        const video = document.querySelector('video');
+        if (document.pictureInPictureElement) {
+            document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+            video.requestPictureInPicture();
+        }
+    }
+    
+    // Theater mode
+    function toggleTheaterMode() {
+        document.body.classList.toggle('theater-mode');
+    }
+    
+    // Chat functionality
+    function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim();
+        
+        if (message) {
+            const chatContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-bubble message-sent p-3 mb-3';
+            messageDiv.innerHTML = `
+                <div class="flex items-start justify-end">
+                    <div>
+                        <div class="font-bold text-xs text-right">You</div>
+                        <div>${message}</div>
+                        <div class="text-xs text-gray-500 mt-1 text-right">Just now</div>
+                    </div>
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 ml-2"></div>
+                </div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            input.value = '';
+            
+            // Auto-scroll to bottom
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // Update message count
+            updateMessageCount(1);
+            
+            // Simulate reply after 2 seconds
+            setTimeout(() => {
+                const replyDiv = document.createElement('div');
+                replyDiv.className = 'message-bubble message-received p-3 mb-3';
+                replyDiv.innerHTML = `
+                    <div class="flex items-start">
+                        <div class="w-6 h-6 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 mr-2"></div>
+                        <div>
+                            <div class="font-bold text-xs">${stream.performer.user.username}</div>
+                            <div>Thanks for the message! 🙏</div>
+                            <div class="text-xs text-gray-500 mt-1">Just now</div>
+                        </div>
+                    </div>
+                `;
+                chatContainer.appendChild(replyDiv);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+                updateMessageCount(1);
+            }, 2000);
+        }
+    }
+    
+    // Quick messages
+    function sendQuickMessage(emoji) {
+        const chatContainer = document.getElementById('chat-messages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message-bubble message-sent p-3 mb-3';
+        messageDiv.innerHTML = `
+            <div class="flex items-start justify-end">
+                <div>
+                    <div class="font-bold text-xs text-right">You</div>
+                    <div class="text-2xl">${emoji}</div>
+                    <div class="text-xs text-gray-500 mt-1 text-right">Just now</div>
+                </div>
+                <div class="w-6 h-6 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 ml-2"></div>
+            </div>
+        `;
+        chatContainer.appendChild(messageDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        updateMessageCount(1);
+    }
+    
+    // Emoji picker
+    let emojiPickerVisible = false;
+    
+    function toggleEmojiPicker() {
+        const picker = document.getElementById('emoji-picker');
+        emojiPickerVisible = !emojiPickerVisible;
+        picker.style.display = emojiPickerVisible ? 'block' : 'none';
+    }
+    
+    function addEmoji(emoji) {
+        const input = document.getElementById('chat-input');
+        input.value += emoji;
+        input.focus();
+        toggleEmojiPicker();
+    }
+    
+    // Enter key to send message
+    document.getElementById('chat-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+    
+    // Clear chat
+    function clearChat() {
+        if (confirm('Clear all chat messages?')) {
+            const chatContainer = document.getElementById('chat-messages');
+            const systemMessage = chatContainer.querySelector('.text-center:first-child');
+            chatContainer.innerHTML = '';
+            if (systemMessage) {
+                chatContainer.appendChild(systemMessage);
+            }
+            updateMessageCount(-parseInt(document.getElementById('message-count').textContent) + 1);
+        }
+    }
+    
+    // Toggle chat
+    function toggleChat() {
+        const chatContainer = document.querySelector('.chat-container');
+        chatContainer.style.display = chatContainer.style.display === 'none' ? 'flex' : 'none';
+    }
+    
+    // Gift functionality
+    let selectedGift = null;
+    let selectedGiftPrice = 0;
+    
+    function openGiftMenu() {
+        if (!user.is_authenticated) {
+            window.location.href = "{% url 'account_login' %}?next={% url 'live_stream' stream.id %}";
+            return;
+        }
+        document.getElementById('gift-modal').classList.remove('hidden');
+    }
+    
+    function closeGiftModal() {
+        document.getElementById('gift-modal').classList.add('hidden');
+        selectedGift = null;
+        selectedGiftPrice = 0;
+    }
+    
+    function selectGift(giftName, price) {
+        selectedGift = giftName;
+        selectedGiftPrice = price;
+        
+        document.getElementById('selected-gift-name').textContent = giftName;
+        document.getElementById('selected-gift-price').textContent = `Ksh ${price}`;
+    }
+    
+    function sendGift(giftName, price) {
+        if (!user.is_authenticated) {
+            window.location.href = "{% url 'account_login' %}?next={% url 'live_stream' stream.id %}";
+            return;
+        }
+        
+        // Show animation
+        const animations = document.getElementById('gift-animations');
+        const giftDiv = document.createElement('div');
+        giftDiv.className = 'gift-animation';
+        giftDiv.innerHTML = `
+            <div class="text-center text-white text-5xl">
+                <i class="fas fa-gift"></i>
+                <div class="text-sm mt-2">${giftName} Gift!</div>
+            </div>
+        `;
+        animations.appendChild(giftDiv);
+        
+        // Remove after animation
+        setTimeout(() => {
+            giftDiv.remove();
+        }, 3000);
+        
+        // Add to chat
+        const chatContainer = document.getElementById('chat-messages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'text-center my-4';
+        messageDiv.innerHTML = `
+            <div class="inline-flex items-center bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 px-4 py-2 rounded-full">
+                <i class="fas fa-gift text-yellow-500 mr-2"></i>
+                <span class="font-medium">You sent a ${giftName} Gift! 💝</span>
+            </div>
+        `;
+        chatContainer.appendChild(messageDiv);
+        
+        // Update gift count
+        updateGiftCount(1);
+        
+        // Scroll to bottom
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        
+        // Show success message
+        showToast(`${giftName} Gift sent successfully!`, 'success');
+    }
+    
+    function confirmGift() {
+        if (selectedGift) {
+            sendGift(selectedGift, selectedGiftPrice);
+            closeGiftModal();
+        }
+    }
+    
+    // Share functionality
+    function shareStream(platform) {
+        const url = window.location.href;
+        const title = 'Watch this live stream on KenyaCompanions!';
+        
+        switch(platform) {
+            case 'facebook':
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
+                break;
+            case 'twitter':
+                window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank');
+                break;
+            case 'whatsapp':
+                window.open(`https://wa.me/?text=${encodeURIComponent(title + ' ' + url)}`, '_blank');
+                break;
+        }
+    }
+    
+    function copyStreamLink() {
+        navigator.clipboard.writeText(window.location.href);
+        showToast('Link copied to clipboard!', 'success');
+    }
+    
+    // Report stream
+    function reportStream() {
+        const reason = prompt('Please enter the reason for reporting this stream:');
+        if (reason) {
+            showToast('Stream reported. Our team will review it shortly.', 'info');
+        }
+    }
+    
+    // Follow performer
+    function followPerformer() {
+        showToast(`You are now following ${stream.performer.user.username}!`, 'success');
+        // In production, this would be an AJAX call to follow the performer
+    }
+    
+    // Booking modal
+    function openBookingModal() {
+        document.getElementById('booking-modal').classList.remove('hidden');
+    }
+    
+    function closeBookingModal() {
+        document.getElementById('booking-modal').classList.add('hidden');
+    }
+    
+    // Show all viewers
+    function showAllViewers() {
+        alert(`Showing all ${stream.viewer_count} viewers`);
+        // In production, this would open a modal with all viewers
+    }
+    
+    // Update counters
+    function updateViewerCount(change) {
+        const viewerCount = document.getElementById('viewer-count');
+        const chatUserCount = document.getElementById('chat-user-count');
+        const current = parseInt(viewerCount.textContent);
+        const newCount = Math.max(0, current + change);
+        
+        viewerCount.textContent = newCount;
+        chatUserCount.textContent = newCount;
+        
+        // Animate if significant change
+        if (Math.abs(change) >= 5) {
+            viewerCount.classList.add('animate-pulse');
+            setTimeout(() => {
+                viewerCount.classList.remove('animate-pulse');
+            }, 1000);
+        }
+    }
+    
+    function updateGiftCount(change) {
+        const giftCount = document.getElementById('gift-count');
+        const current = parseInt(giftCount.textContent);
+        giftCount.textContent = current + change;
+    }
+    
+    function updateMessageCount(change) {
+        const messageCount = document.getElementById('message-count');
+        const current = parseInt(messageCount.textContent);
+        messageCount.textContent = current + change;
+    }
+    
+    // Update stream duration
+    function updateStreamDuration() {
+        const durationElement = document.getElementById('stream-duration');
+        const startTime = new Date('{{ stream.start_time|date:"c" }}');
+        const now = new Date();
+        const diffMs = now - startTime;
+        const diffHrs = Math.floor(diffMs / 3600000);
+        const diffMins = Math.floor((diffMs % 3600000) / 60000);
+        
+        if (diffHrs > 0) {
+            durationElement.textContent = `${diffHrs}h ${diffMins}m`;
+        } else {
+            durationElement.textContent = `${diffMins}m`;
+        }
+    }
+    
+    // Simulate viewer fluctuations
+    setInterval(() => {
+        if (Math.random() > 0.7) {
+            const change = Math.floor(Math.random() * 5) - 2; // -2 to +2
+            updateViewerCount(change);
+        }
+    }, 15000);
+    
+    // Simulate incoming messages from other users
+    setInterval(() => {
+        if (Math.random() > 0.8) {
+            const users = ['Alex', 'Mike', 'Sarah', 'John', 'Emma'];
+            const messages = [
+                'Great stream! 🔥',
+                'Love the energy! 💃',
+                'Amazing performance! 👏',
+                'Can we get more music? 🎵',
+                'You look fantastic! 😍'
+            ];
+            
+            const user = users[Math.floor(Math.random() * users.length)];
+            const message = messages[Math.floor(Math.random() * messages.length)];
+            
+            const chatContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-bubble message-received p-3 mb-3';
+            messageDiv.innerHTML = `
+                <div class="flex items-start">
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-r from-blue-400 to-cyan-400 mr-2"></div>
+                    <div>
+                        <div class="font-bold text-xs">${user}</div>
+                        <div>${message}</div>
+                        <div class="text-xs text-gray-500 mt-1">Just now</div>
+                    </div>
+                </div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            updateMessageCount(1);
+        }
+        
+        // Occasionally simulate gifts
+        if (Math.random() > 0.9) {
+            const gifts = ['Rose', 'Champagne', 'Crown'];
+            const gift = gifts[Math.floor(Math.random() * gifts.length)];
+            
+            const chatContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'text-center my-4';
+            messageDiv.innerHTML = `
+                <div class="inline-flex items-center bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 px-4 py-2 rounded-full">
+                    <i class="fas fa-gift text-yellow-500 mr-2"></i>
+                    <span class="font-medium">Viewer sent a ${gift} Gift! 🎁</span>
+                </div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            updateGiftCount(1);
+        }
+    }, 10000);
+    
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        updateStreamDuration();
+        setInterval(updateStreamDuration, 60000); // Update every minute
+        
+        // Auto-scroll chat to bottom
+        const chatContainer = document.getElementById('chat-messages');
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        
+        // Close modals on outside click
+        document.getElementById('gift-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeGiftModal();
+        });
+        
+        document.getElementById('booking-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeBookingModal();
+        });
+        
+        // Close modals on ESC key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeGiftModal();
+                closeBookingModal();
+            }
+        });
+    });
+    
+    // Toast notification function (make sure this exists in base.html)
+    function showToast(message, type = 'info') {
+        // Check if toast function exists, if not create it
+        if (typeof window.showToast !== 'function') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 ${type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'} text-white z-50`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        } else {
+            window.showToast(message, type);
+        }
+    }
+</script>
+
+<style>
+    /* Theater mode styles */
+    .theater-mode .stream-container {
+        grid-template-columns: 1fr;
+        height: calc(100vh - 80px);
+    }
+    
+    .theater-mode .video-wrapper {
+        height: calc(100vh - 120px);
+    }
+    
+    .theater-mode .chat-container {
+        display: none;
+    }
+    
+    /* Loader animation */
+    .loader {
+        border: 3px solid #f3f4f6;
+        border-top: 3px solid #8B5CF6;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .stream-container {
+            grid-template-columns: 1fr;
+        }
+        
+        .chat-container {
+            height: 400px;
+        }
+        
+        .video-wrapper {
+            min-height: 300px;
+        }
+    }
+</style>
+{% endblock %}
